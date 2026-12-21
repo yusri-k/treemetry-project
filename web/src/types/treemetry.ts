@@ -88,3 +88,17 @@ export interface RegionConfig {
   bounds: [[number, number], [number, number]]
   dataPaths: RegionDataPaths
 }
+
+export interface LayerToggleState {
+  visible: boolean
+  opacity: number
+}
+
+export interface MapLayerState {
+  landCover: LayerToggleState
+  agbc: LayerToggleState
+  adminBoundaries: LayerToggleState
+}
+
+export type LeaderboardMetric = 'total_agbc_tc' | 'mean_agbc_tc_ha' | 'forest_area_ha'
+

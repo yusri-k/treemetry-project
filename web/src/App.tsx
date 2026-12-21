@@ -3,25 +3,45 @@ import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Header } from './components/Header'
 import { LeftSidebar } from './components/LeftSidebar'
 import { MapCanvas } from './components/MapCanvas'
+import { MethodologyModal } from './components/MethodologyModal'
 import { RightDashboard } from './components/RightDashboard'
 import { DEFAULT_REGION_ID, getRegionConfig } from './config/regions'
 import type {
   AdminBoundaryFeatureCollection,
+  MapLayerState,
   RegionStats,
   TreemetryStatsDataset,
 } from './types/treemetry'
+import { downloadRegionCsv } from './utils/csvExport'
+import { getAgbcMinMax, getClassShareMax } from './utils/geospatial'
+
+const INITIAL_LAYER_STATE: MapLayerState = {
+  landCover: { visible: false, opacity: 0.75 },
+  agbc: { visible: true, opacity: 0.78 },
+  adminBoundaries: { visible: true, opacity: 0.9 },
+}
 
 export default function App() {
   const regionConfig = getRegionConfig(DEFAULT_REGION_ID)
 
   const [dataset, setDataset] = useState<TreemetryStatsDataset | null>(null)
-  const [adminGeoJson, setAdminGeoJson] = useState<AdminBoundaryFeatureCollection | null>(null)
+  const [adminGeoJson, setAdminGeoJson] =
+    useState<AdminBoundaryFeatureCollection | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null)
-  const [adminLayerVisible, setAdminLayerVisible] = useState(true)
+  const [highlightedClassId, setHighlightedClassId] = useState<number | null>(
+    null,
+  )
+  const [layerState, setLayerState] =
+    useState<MapLayerState>(INITIAL_LAYER_STATE)
+  const [cameraFocusRequest, setCameraFocusRequest] = useState<{
+    regionId: string
+    nonce: number
+  } | null>(null)
   const [resetViewCounter, setResetViewCounter] = useState(0)
+  const [isMethodologyOpen, setIsMethodologyOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -33,14 +53,18 @@ export default function App() {
 
         const [statsRes, geoRes] = await Promise.all([
           fetch(regionConfig.dataPaths.stats, { signal: controller.signal }),
-          fetch(regionConfig.dataPaths.adminBoundaries, { signal: controller.signal }),
+          fetch(regionConfig.dataPaths.adminBoundaries, {
+            signal: controller.signal,
+          }),
         ])
 
         if (!statsRes.ok) {
           throw new Error(`Failed to load stats data (HTTP ${statsRes.status})`)
         }
         if (!geoRes.ok) {
-          throw new Error(`Failed to load boundary GeoJSON (HTTP ${geoRes.status})`)
+          throw new Error(
+            `Failed to load boundary GeoJSON (HTTP ${geoRes.status})`,
+          )
         }
 
         const [statsJson, geoJson] = (await Promise.all([
@@ -52,7 +76,11 @@ export default function App() {
         setAdminGeoJson(geoJson)
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
-        setError(err instanceof Error ? err.message : 'Unable to load geospatial datasets.')
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load geospatial datasets.',
+        )
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false)
@@ -83,13 +111,75 @@ export default function App() {
     return dataset.province_summary
   }, [dataset, selectedRegionId, regionsById])
 
-  const handleToggleAdminLayer = useCallback(() => {
-    setAdminLayerVisible((prev) => !prev)
+  const agbcRange = useMemo(
+    () => getAgbcMinMax(dataset?.regions ?? []),
+    [dataset],
+  )
+
+  const highlightedClass = useMemo(() => {
+    if (!dataset || highlightedClassId === null) return null
+    return (
+      dataset.province_summary.classes.find(
+        (c) => c.class_id === highlightedClassId,
+      ) ?? null
+    )
+  }, [dataset, highlightedClassId])
+
+  const highlightedClassMaxPct = useMemo(() => {
+    if (!dataset || highlightedClassId === null) return 100
+    return getClassShareMax(dataset.regions, highlightedClassId)
+  }, [dataset, highlightedClassId])
+
+  const handleToggleLayer = useCallback((key: keyof MapLayerState) => {
+    setLayerState((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], visible: !prev[key].visible },
+    }))
+  }, [])
+
+  const handleChangeLayerOpacity = useCallback(
+    (key: keyof MapLayerState, opacity: number) => {
+      const clamped = Math.min(1, Math.max(0, opacity))
+      setLayerState((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], opacity: clamped },
+      }))
+    },
+    [],
+  )
+
+  const handleToggleHighlightClass = useCallback((classId: number) => {
+    setHighlightedClassId((prev) => (prev === classId ? null : classId))
+  }, [])
+
+  const handleClearHighlightClass = useCallback(() => {
+    setHighlightedClassId(null)
+  }, [])
+
+  const handleSelectRegionFromLeaderboard = useCallback((regionId: string) => {
+    setSelectedRegionId(regionId)
+    setCameraFocusRequest((prev) => ({
+      regionId,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }))
   }, [])
 
   const handleResetToProvince = useCallback(() => {
     setSelectedRegionId(null)
     setResetViewCounter((count) => count + 1)
+  }, [])
+
+  const handleExportCsv = useCallback(() => {
+    if (!activeStats || !dataset) return
+    downloadRegionCsv(activeStats, dataset.metadata, regionConfig.id)
+  }, [activeStats, dataset, regionConfig.id])
+
+  const handleOpenMethodology = useCallback(() => {
+    setIsMethodologyOpen(true)
+  }, [])
+
+  const handleCloseMethodology = useCallback(() => {
+    setIsMethodologyOpen(false)
   }, [])
 
   return (
@@ -98,6 +188,7 @@ export default function App() {
         regionName={regionConfig.shortName}
         epochYear={dataset?.metadata.epoch_year}
         isMock={dataset?.metadata.is_mock ?? true}
+        onOpenMethodology={handleOpenMethodology}
       />
 
       {error ? (
@@ -108,16 +199,26 @@ export default function App() {
               <h2 className="text-sm font-semibold text-slate-900">
                 Gagal Memuat Data Wilayah
               </h2>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed">{error}</p>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                {error}
+              </p>
             </div>
           </div>
         </div>
       ) : (
         <div className="flex-1 min-h-0 flex overflow-hidden">
           <LeftSidebar
-            adminLayerVisible={adminLayerVisible}
-            onToggleAdminLayer={handleToggleAdminLayer}
-            regionCount={dataset?.regions.length ?? 0}
+            layerState={layerState}
+            onToggleLayer={handleToggleLayer}
+            onChangeLayerOpacity={handleChangeLayerOpacity}
+            classes={dataset?.province_summary.classes ?? []}
+            highlightedClassId={highlightedClassId}
+            onToggleHighlightClass={handleToggleHighlightClass}
+            onClearHighlightClass={handleClearHighlightClass}
+            agbcRange={agbcRange}
+            regions={dataset?.regions ?? []}
+            selectedRegionId={selectedRegionId}
+            onSelectRegionFromLeaderboard={handleSelectRegionFromLeaderboard}
             metadata={dataset?.metadata}
           />
 
@@ -126,13 +227,18 @@ export default function App() {
             adminGeoJson={adminGeoJson}
             regionsById={regionsById}
             selectedRegionId={selectedRegionId}
-            adminLayerVisible={adminLayerVisible}
+            layerState={layerState}
+            agbcRange={agbcRange}
+            highlightedClass={highlightedClass}
+            highlightedClassMaxPct={highlightedClassMaxPct}
+            cameraFocusRequest={cameraFocusRequest}
             resetViewCounter={resetViewCounter}
             onSelectRegion={setSelectedRegionId}
+            onClearHighlightClass={handleClearHighlightClass}
           />
 
           {isLoading || !dataset || !activeStats ? (
-            <aside className="w-[348px] shrink-0 border-l border-slate-200 bg-white flex items-center justify-center">
+            <aside className="w-[388px] shrink-0 border-l border-slate-200 bg-white flex items-center justify-center">
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
                 <span>Memuat statistik wilayah…</span>
@@ -144,11 +250,22 @@ export default function App() {
               provinceSummary={dataset.province_summary}
               metadata={dataset.metadata}
               isRegionSelected={selectedRegionId !== null}
+              highlightedClassId={highlightedClassId}
+              onToggleHighlightClass={handleToggleHighlightClass}
+              onClearHighlightClass={handleClearHighlightClass}
               onResetToProvince={handleResetToProvince}
+              onExportCsv={handleExportCsv}
+              onOpenMethodology={handleOpenMethodology}
             />
           )}
         </div>
       )}
+
+      <MethodologyModal
+        isOpen={isMethodologyOpen}
+        metadata={dataset?.metadata ?? null}
+        onClose={handleCloseMethodology}
+      />
     </div>
   )
 }

@@ -1,12 +1,18 @@
-import { FlaskConical, MapPin } from 'lucide-react'
+import { BookOpen, FlaskConical, MapPin } from 'lucide-react'
 
 interface HeaderProps {
   regionName: string
   epochYear?: number
   isMock: boolean
+  onOpenMethodology: () => void
 }
 
-export function Header({ regionName, epochYear, isMock }: HeaderProps) {
+export function Header({
+  regionName,
+  epochYear,
+  isMock,
+  onOpenMethodology,
+}: HeaderProps) {
   return (
     <header
       id="treemetry-header"
@@ -57,6 +63,16 @@ export function Header({ regionName, epochYear, isMock }: HeaderProps) {
             Epoch {epochYear}
           </span>
         )}
+
+        <button
+          id="open-methodology-btn"
+          type="button"
+          onClick={onOpenMethodology}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
+          <span>Metodologi</span>
+        </button>
 
         {isMock && (
           <span
