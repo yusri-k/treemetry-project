@@ -155,3 +155,24 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+
+# Geospatial & Raster Binaries (hosted externally via R2 / Releases)
+*.tif
+*.tiff
+*.pmtiles
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.parquet
+data/raw/
+data/exports/
+
+# Python / Notebook
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
