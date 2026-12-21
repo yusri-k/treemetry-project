@@ -53,3 +53,36 @@
   background-color: rgba(255, 255, 255, 0.82) !important;
   color: #475569 !important;
 }
+
+/* Crisp technical range slider for layer opacity controls */
+input[type='range'].treemetry-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  outline: none;
+}
+
+input[type='range'].treemetry-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #065f46;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #065f46;
+  cursor: pointer;
+}
+
+input[type='range'].treemetry-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #065f46;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #065f46;
+  cursor: pointer;
+}
+
