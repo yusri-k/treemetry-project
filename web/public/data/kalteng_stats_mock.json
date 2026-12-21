@@ -1,0 +1,662 @@
+{
+  "metadata": {
+    "province": "Kalimantan Tengah",
+    "epoch_year": 2022,
+    "land_cover_source": "MapBiomas Indonesia",
+    "biomass_source": "ESA CCI Biomass",
+    "carbon_fraction": 0.47,
+    "co2e_factor": 3.6667,
+    "is_mock": true,
+    "mrv_caveat": "Carbon estimates represent Aboveground Biomass Carbon (AGBC) from vegetation biomass only and exclude belowground biomass and peat soil organic carbon."
+  },
+  "province_summary": {
+    "id": "kalteng-province",
+    "name": "Provinsi Kalimantan Tengah",
+    "level": "province",
+    "total_area_ha": 9314500,
+    "total_agbc_tc": 850449300.0,
+    "total_co2e_tco2e": 3118314100.0,
+    "mean_agbc_tc_ha": 91.3,
+    "classes": [
+      {
+        "class_id": 3,
+        "class_name": "Hutan Alam",
+        "color_hex": "#14532D",
+        "area_ha": 4543400,
+        "area_pct": 48.78,
+        "agbc_tc": 659678800.0,
+        "co2e_tco2e": 2418822266.67,
+        "mean_agbc_tc_ha": 145.19
+      },
+      {
+        "class_id": 35,
+        "class_name": "Perkebunan Sawit",
+        "color_hex": "#C27D2C",
+        "area_ha": 1304700,
+        "area_pct": 14.01,
+        "agbc_tc": 49907260.0,
+        "co2e_tco2e": 182993286.67,
+        "mean_agbc_tc_ha": 38.25
+      },
+      {
+        "class_id": 21,
+        "class_name": "Pertanian / Ladang",
+        "color_hex": "#D9B44A",
+        "area_ha": 933400,
+        "area_pct": 10.02,
+        "agbc_tc": 15133480.0,
+        "co2e_tco2e": 55489426.67,
+        "mean_agbc_tc_ha": 16.21
+      },
+      {
+        "class_id": 11,
+        "class_name": "Lahan Basah / Gambut",
+        "color_hex": "#2A7B76",
+        "area_ha": 1211900,
+        "area_pct": 13.01,
+        "agbc_tc": 96405650.0,
+        "co2e_tco2e": 353487383.33,
+        "mean_agbc_tc_ha": 79.55
+      },
+      {
+        "class_id": 12,
+        "class_name": "Semak Belukar",
+        "color_hex": "#7BA05B",
+        "area_ha": 939000,
+        "area_pct": 10.08,
+        "agbc_tc": 28403530.0,
+        "co2e_tco2e": 104146276.67,
+        "mean_agbc_tc_ha": 30.25
+      },
+      {
+        "class_id": 25,
+        "class_name": "Lahan Terbuka",
+        "color_hex": "#B86B5E",
+        "area_ha": 230300,
+        "area_pct": 2.47,
+        "agbc_tc": 920580.0,
+        "co2e_tco2e": 3375460.0,
+        "mean_agbc_tc_ha": 4.0
+      },
+      {
+        "class_id": 33,
+        "class_name": "Badan Air",
+        "color_hex": "#3B82A6",
+        "area_ha": 151800,
+        "area_pct": 1.63,
+        "agbc_tc": 0.0,
+        "co2e_tco2e": 0.0,
+        "mean_agbc_tc_ha": 0.0
+      }
+    ]
+  },
+  "regions": [
+    {
+      "id": "kt-kotawaringin-timur",
+      "name": "Kab. Kotawaringin Timur",
+      "level": "kabupaten",
+      "total_area_ha": 1679600,
+      "total_agbc_tc": 113747890.0,
+      "total_co2e_tco2e": 417075596.67,
+      "mean_agbc_tc_ha": 67.72,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 548200,
+          "area_pct": 32.64,
+          "agbc_tc": 73732900.0,
+          "co2e_tco2e": 270353966.67,
+          "mean_agbc_tc_ha": 134.5
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 512400,
+          "area_pct": 30.51,
+          "agbc_tc": 19573680.0,
+          "co2e_tco2e": 71770160.0,
+          "mean_agbc_tc_ha": 38.2
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 184500,
+          "area_pct": 10.98,
+          "agbc_tc": 3025800.0,
+          "co2e_tco2e": 11094600.0,
+          "mean_agbc_tc_ha": 16.4
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 168900,
+          "area_pct": 10.06,
+          "agbc_tc": 12160800.0,
+          "co2e_tco2e": 44589600.0,
+          "mean_agbc_tc_ha": 72.0
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 176300,
+          "area_pct": 10.5,
+          "agbc_tc": 5024550.0,
+          "co2e_tco2e": 18423350.0,
+          "mean_agbc_tc_ha": 28.5
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 54800,
+          "area_pct": 3.26,
+          "agbc_tc": 230160.0,
+          "co2e_tco2e": 843920.0,
+          "mean_agbc_tc_ha": 4.2
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 34500,
+          "area_pct": 2.05,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    },
+    {
+      "id": "kt-katingan",
+      "name": "Kab. Katingan",
+      "level": "kabupaten",
+      "total_area_ha": 1750000,
+      "total_agbc_tc": 180377390.0,
+      "total_co2e_tco2e": 661383763.33,
+      "mean_agbc_tc_ha": 103.07,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 986400,
+          "area_pct": 56.36,
+          "agbc_tc": 144211680.0,
+          "co2e_tco2e": 528776160.0,
+          "mean_agbc_tc_ha": 146.2
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 194200,
+          "area_pct": 11.1,
+          "agbc_tc": 7573800.0,
+          "co2e_tco2e": 27770600.0,
+          "mean_agbc_tc_ha": 39.0
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 118600,
+          "area_pct": 6.78,
+          "agbc_tc": 1873880.0,
+          "co2e_tco2e": 6870893.33,
+          "mean_agbc_tc_ha": 15.8
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 268500,
+          "area_pct": 15.34,
+          "agbc_tc": 22688250.0,
+          "co2e_tco2e": 83190250.0,
+          "mean_agbc_tc_ha": 84.5
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 129800,
+          "area_pct": 7.42,
+          "agbc_tc": 3919960.0,
+          "co2e_tco2e": 14373186.67,
+          "mean_agbc_tc_ha": 30.2
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 28900,
+          "area_pct": 1.65,
+          "agbc_tc": 109820.0,
+          "co2e_tco2e": 402673.33,
+          "mean_agbc_tc_ha": 3.8
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 23600,
+          "area_pct": 1.35,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    },
+    {
+      "id": "kt-murung-raya",
+      "name": "Kab. Murung Raya",
+      "level": "kabupaten",
+      "total_area_ha": 2370000,
+      "total_agbc_tc": 297761340.0,
+      "total_co2e_tco2e": 1091791580.0,
+      "mean_agbc_tc_ha": 125.64,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 1782500,
+          "area_pct": 75.21,
+          "agbc_tc": 279496000.0,
+          "co2e_tco2e": 1024818666.67,
+          "mean_agbc_tc_ha": 156.8
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 78400,
+          "area_pct": 3.31,
+          "agbc_tc": 2940000.0,
+          "co2e_tco2e": 10780000.0,
+          "mean_agbc_tc_ha": 37.5
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 142300,
+          "area_pct": 6.0,
+          "agbc_tc": 2589860.0,
+          "co2e_tco2e": 9496153.33,
+          "mean_agbc_tc_ha": 18.2
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 54200,
+          "area_pct": 2.29,
+          "agbc_tc": 4010800.0,
+          "co2e_tco2e": 14706266.67,
+          "mean_agbc_tc_ha": 74.0
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 246800,
+          "area_pct": 10.41,
+          "agbc_tc": 8539280.0,
+          "co2e_tco2e": 31310693.33,
+          "mean_agbc_tc_ha": 34.6
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 41200,
+          "area_pct": 1.74,
+          "agbc_tc": 185400.0,
+          "co2e_tco2e": 679800.0,
+          "mean_agbc_tc_ha": 4.5
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 24600,
+          "area_pct": 1.04,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    },
+    {
+      "id": "kt-barito-utara",
+      "name": "Kab. Barito Utara",
+      "level": "kabupaten",
+      "total_area_ha": 830000,
+      "total_agbc_tc": 70582260.0,
+      "total_co2e_tco2e": 258801620.0,
+      "mean_agbc_tc_ha": 85.04,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 418600,
+          "area_pct": 50.44,
+          "agbc_tc": 57934240.0,
+          "co2e_tco2e": 212425546.67,
+          "mean_agbc_tc_ha": 138.4
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 126500,
+          "area_pct": 15.24,
+          "agbc_tc": 4908200.0,
+          "co2e_tco2e": 17996733.33,
+          "mean_agbc_tc_ha": 38.8
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 94200,
+          "area_pct": 11.35,
+          "agbc_tc": 1591980.0,
+          "co2e_tco2e": 5837260.0,
+          "mean_agbc_tc_ha": 16.9
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 38400,
+          "area_pct": 4.63,
+          "agbc_tc": 2630400.0,
+          "co2e_tco2e": 9644800.0,
+          "mean_agbc_tc_ha": 68.5
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 114800,
+          "area_pct": 13.83,
+          "agbc_tc": 3421040.0,
+          "co2e_tco2e": 12543813.33,
+          "mean_agbc_tc_ha": 29.8
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 24100,
+          "area_pct": 2.9,
+          "agbc_tc": 96400.0,
+          "co2e_tco2e": 353466.67,
+          "mean_agbc_tc_ha": 4.0
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 13400,
+          "area_pct": 1.61,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    },
+    {
+      "id": "kt-palangka-raya",
+      "name": "Kota Palangka Raya",
+      "level": "kabupaten",
+      "total_area_ha": 285300,
+      "total_agbc_tc": 20567280.0,
+      "total_co2e_tco2e": 75413360.0,
+      "mean_agbc_tc_ha": 72.09,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 98400,
+          "area_pct": 34.49,
+          "agbc_tc": 12595200.0,
+          "co2e_tco2e": 46182400.0,
+          "mean_agbc_tc_ha": 128.0
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 16200,
+          "area_pct": 5.68,
+          "agbc_tc": 589680.0,
+          "co2e_tco2e": 2162160.0,
+          "mean_agbc_tc_ha": 36.4
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 34800,
+          "area_pct": 12.2,
+          "agbc_tc": 504600.0,
+          "co2e_tco2e": 1850200.0,
+          "mean_agbc_tc_ha": 14.5
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 74600,
+          "area_pct": 26.15,
+          "agbc_tc": 5833720.0,
+          "co2e_tco2e": 21390306.67,
+          "mean_agbc_tc_ha": 78.2
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 38200,
+          "area_pct": 13.39,
+          "agbc_tc": 993200.0,
+          "co2e_tco2e": 3641733.33,
+          "mean_agbc_tc_ha": 26.0
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 15900,
+          "area_pct": 5.57,
+          "agbc_tc": 50880.0,
+          "co2e_tco2e": 186560.0,
+          "mean_agbc_tc_ha": 3.2
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 7200,
+          "area_pct": 2.52,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    },
+    {
+      "id": "kt-pulang-pisau",
+      "name": "Kab. Pulang Pisau",
+      "level": "kabupaten",
+      "total_area_ha": 899700,
+      "total_agbc_tc": 61724340.0,
+      "total_co2e_tco2e": 226322580.0,
+      "mean_agbc_tc_ha": 68.61,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 246800,
+          "area_pct": 27.42,
+          "agbc_tc": 30751280.0,
+          "co2e_tco2e": 112754693.33,
+          "mean_agbc_tc_ha": 124.6
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 128400,
+          "area_pct": 14.27,
+          "agbc_tc": 4750800.0,
+          "co2e_tco2e": 17419600.0,
+          "mean_agbc_tc_ha": 37.0
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 132600,
+          "area_pct": 14.74,
+          "agbc_tc": 2015520.0,
+          "co2e_tco2e": 7390240.0,
+          "mean_agbc_tc_ha": 15.2
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 264500,
+          "area_pct": 29.4,
+          "agbc_tc": 21794800.0,
+          "co2e_tco2e": 79914266.67,
+          "mean_agbc_tc_ha": 82.4
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 84900,
+          "area_pct": 9.44,
+          "agbc_tc": 2326260.0,
+          "co2e_tco2e": 8529620.0,
+          "mean_agbc_tc_ha": 27.4
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 23800,
+          "area_pct": 2.65,
+          "agbc_tc": 85680.0,
+          "co2e_tco2e": 314160.0,
+          "mean_agbc_tc_ha": 3.6
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 18700,
+          "area_pct": 2.08,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    },
+    {
+      "id": "kt-kapuas",
+      "name": "Kab. Kapuas",
+      "level": "kabupaten",
+      "total_area_ha": 1499900,
+      "total_agbc_tc": 105688800.0,
+      "total_co2e_tco2e": 387525600.0,
+      "mean_agbc_tc_ha": 70.46,
+      "classes": [
+        {
+          "class_id": 3,
+          "class_name": "Hutan Alam",
+          "color_hex": "#14532D",
+          "area_ha": 462500,
+          "area_pct": 30.85,
+          "agbc_tc": 60957500.0,
+          "co2e_tco2e": 223510833.33,
+          "mean_agbc_tc_ha": 131.8
+        },
+        {
+          "class_id": 35,
+          "class_name": "Perkebunan Sawit",
+          "color_hex": "#C27D2C",
+          "area_ha": 248600,
+          "area_pct": 16.57,
+          "agbc_tc": 9571100.0,
+          "co2e_tco2e": 35094033.33,
+          "mean_agbc_tc_ha": 38.5
+        },
+        {
+          "class_id": 21,
+          "class_name": "Pertanian / Ladang",
+          "color_hex": "#D9B44A",
+          "area_ha": 226400,
+          "area_pct": 15.09,
+          "agbc_tc": 3531840.0,
+          "co2e_tco2e": 12950080.0,
+          "mean_agbc_tc_ha": 15.6
+        },
+        {
+          "class_id": 11,
+          "class_name": "Lahan Basah / Gambut",
+          "color_hex": "#2A7B76",
+          "area_ha": 342800,
+          "area_pct": 22.85,
+          "agbc_tc": 27286880.0,
+          "co2e_tco2e": 100051893.33,
+          "mean_agbc_tc_ha": 79.6
+        },
+        {
+          "class_id": 12,
+          "class_name": "Semak Belukar",
+          "color_hex": "#7BA05B",
+          "area_ha": 148200,
+          "area_pct": 9.88,
+          "agbc_tc": 4179240.0,
+          "co2e_tco2e": 15323880.0,
+          "mean_agbc_tc_ha": 28.2
+        },
+        {
+          "class_id": 25,
+          "class_name": "Lahan Terbuka",
+          "color_hex": "#B86B5E",
+          "area_ha": 41600,
+          "area_pct": 2.77,
+          "agbc_tc": 162240.0,
+          "co2e_tco2e": 594880.0,
+          "mean_agbc_tc_ha": 3.9
+        },
+        {
+          "class_id": 33,
+          "class_name": "Badan Air",
+          "color_hex": "#3B82A6",
+          "area_ha": 29800,
+          "area_pct": 1.99,
+          "agbc_tc": 0.0,
+          "co2e_tco2e": 0.0,
+          "mean_agbc_tc_ha": 0.0
+        }
+      ]
+    }
+  ]
+}
