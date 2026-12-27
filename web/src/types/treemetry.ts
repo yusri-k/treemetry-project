@@ -102,3 +102,6 @@ export interface MapLayerState {
 
 export type LeaderboardMetric = 'total_agbc_tc' | 'mean_agbc_tc_ha' | 'forest_area_ha'
 
+export type DashboardTab = 'summary' | 'compare' | 'simulate'
+
+

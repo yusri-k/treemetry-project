@@ -172,6 +172,32 @@ export function computeFeatureBounds(
   ]
 }
 
+export function computeCombinedBounds(
+  features: AdminBoundaryFeature[],
+): [[number, number], [number, number]] | null {
+  if (features.length === 0) return null
+
+  let minLng = Number.POSITIVE_INFINITY
+  let minLat = Number.POSITIVE_INFINITY
+  let maxLng = Number.NEGATIVE_INFINITY
+  let maxLat = Number.NEGATIVE_INFINITY
+
+  for (const feature of features) {
+    const [[fMinLng, fMinLat], [fMaxLng, fMaxLat]] = computeFeatureBounds(feature)
+    if (fMinLng < minLng) minLng = fMinLng
+    if (fMinLat < minLat) minLat = fMinLat
+    if (fMaxLng > maxLng) maxLng = fMaxLng
+    if (fMaxLat > maxLat) maxLat = fMaxLat
+  }
+
+  if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) return null
+
+  return [
+    [minLng, minLat],
+    [maxLng, maxLat],
+  ]
+}
+
 function computeRingCentroid(ring: number[][]): [number, number] {
   if (ring.length === 0) return [0, 0]
   // Area-weighted polygon centroid (falls back to vertex average if degenerate)
