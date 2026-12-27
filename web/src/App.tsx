@@ -14,6 +14,8 @@ import type {
 } from './types/treemetry'
 import { downloadRegionCsv } from './utils/csvExport'
 import { getAgbcMinMax, getClassShareMax } from './utils/geospatial'
+import { hydrateUrlState, parseUrlState, syncUrlState } from './utils/urlState'
+import { useMediaQuery } from './utils/useMediaQuery'
 
 const INITIAL_LAYER_STATE: MapLayerState = {
   landCover: { visible: false, opacity: 0.75 },
@@ -23,12 +25,14 @@ const INITIAL_LAYER_STATE: MapLayerState = {
 
 export default function App() {
   const regionConfig = getRegionConfig(DEFAULT_REGION_ID)
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
 
   const [dataset, setDataset] = useState<TreemetryStatsDataset | null>(null)
   const [adminGeoJson, setAdminGeoJson] =
     useState<AdminBoundaryFeatureCollection | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isUrlHydrated, setIsUrlHydrated] = useState(false)
 
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null)
   const [highlightedClassId, setHighlightedClassId] = useState<number | null>(
@@ -42,9 +46,12 @@ export default function App() {
   } | null>(null)
   const [resetViewCounter, setResetViewCounter] = useState(0)
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false)
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false)
+  const [isBottomSheetExpanded, setIsBottomSheetExpanded] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
+    const initialParsedUrl = parseUrlState(window.location.search)
 
     async function loadRegionData() {
       try {
@@ -72,8 +79,34 @@ export default function App() {
           geoRes.json(),
         ])) as [TreemetryStatsDataset, AdminBoundaryFeatureCollection]
 
+        const hydrated = hydrateUrlState(initialParsedUrl, statsJson)
+
         setDataset(statsJson)
         setAdminGeoJson(geoJson)
+        setSelectedRegionId(hydrated.regionId)
+        setHighlightedClassId(hydrated.classId)
+
+        if (hydrated.layers) {
+          const hydratedLayers = hydrated.layers
+          setLayerState((prev) => ({
+            landCover: { ...prev.landCover, visible: hydratedLayers.landCover },
+            agbc: { ...prev.agbc, visible: hydratedLayers.agbc },
+            adminBoundaries: {
+              ...prev.adminBoundaries,
+              visible: hydratedLayers.adminBoundaries,
+            },
+          }))
+        }
+
+        if (hydrated.regionId) {
+          const targetRegionId = hydrated.regionId
+          setCameraFocusRequest((prev) => ({
+            regionId: targetRegionId,
+            nonce: (prev?.nonce ?? 0) + 1,
+          }))
+        }
+
+        setIsUrlHydrated(true)
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setError(
@@ -92,6 +125,16 @@ export default function App() {
 
     return () => controller.abort()
   }, [regionConfig.dataPaths.stats, regionConfig.dataPaths.adminBoundaries])
+
+  // Keep browser URL in sync via replaceState once initial URL parameters are hydrated
+  useEffect(() => {
+    if (!isUrlHydrated) return
+    syncUrlState({
+      selectedRegionId,
+      highlightedClassId,
+      layerState,
+    })
+  }, [isUrlHydrated, selectedRegionId, highlightedClassId, layerState])
 
   const regionsById = useMemo(() => {
     const map = new Map<string, RegionStats>()
@@ -156,13 +199,20 @@ export default function App() {
     setHighlightedClassId(null)
   }, [])
 
-  const handleSelectRegionFromLeaderboard = useCallback((regionId: string) => {
-    setSelectedRegionId(regionId)
-    setCameraFocusRequest((prev) => ({
-      regionId,
-      nonce: (prev?.nonce ?? 0) + 1,
-    }))
-  }, [])
+  const handleSelectRegionFromLeaderboard = useCallback(
+    (regionId: string) => {
+      setSelectedRegionId(regionId)
+      setCameraFocusRequest((prev) => ({
+        regionId,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }))
+      if (!isDesktop) {
+        setIsMobileDrawerOpen(false)
+        setIsBottomSheetExpanded(false)
+      }
+    },
+    [isDesktop],
+  )
 
   const handleResetToProvince = useCallback(() => {
     setSelectedRegionId(null)
@@ -182,8 +232,25 @@ export default function App() {
     setIsMethodologyOpen(false)
   }, [])
 
+  const handleOpenMobileDrawer = useCallback(() => {
+    setIsBottomSheetExpanded(false)
+    setIsMobileDrawerOpen(true)
+  }, [])
+
+  const handleCloseMobileDrawer = useCallback(() => {
+    setIsMobileDrawerOpen(false)
+  }, [])
+
+  const handleToggleBottomSheet = useCallback(() => {
+    setIsBottomSheetExpanded((prev) => !prev)
+  }, [])
+
+  const handleCollapseBottomSheet = useCallback(() => {
+    setIsBottomSheetExpanded(false)
+  }, [])
+
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-slate-50 text-slate-900">
+    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-50 text-slate-900">
       <Header
         regionName={regionConfig.shortName}
         epochYear={dataset?.metadata.epoch_year}
@@ -206,7 +273,7 @@ export default function App() {
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div className="relative flex-1 min-h-0 flex overflow-hidden">
           <LeftSidebar
             layerState={layerState}
             onToggleLayer={handleToggleLayer}
@@ -220,6 +287,9 @@ export default function App() {
             selectedRegionId={selectedRegionId}
             onSelectRegionFromLeaderboard={handleSelectRegionFromLeaderboard}
             metadata={dataset?.metadata}
+            isDrawer={!isDesktop}
+            isOpen={isDesktop || isMobileDrawerOpen}
+            onCloseDrawer={handleCloseMobileDrawer}
           />
 
           <MapCanvas
@@ -233,17 +303,28 @@ export default function App() {
             highlightedClassMaxPct={highlightedClassMaxPct}
             cameraFocusRequest={cameraFocusRequest}
             resetViewCounter={resetViewCounter}
+            isMobileViewport={!isDesktop}
             onSelectRegion={setSelectedRegionId}
             onClearHighlightClass={handleClearHighlightClass}
+            onOpenMobileDrawer={handleOpenMobileDrawer}
           />
 
           {isLoading || !dataset || !activeStats ? (
-            <aside className="w-[388px] shrink-0 border-l border-slate-200 bg-white flex items-center justify-center">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                <span>Memuat statistik wilayah…</span>
-              </div>
-            </aside>
+            isDesktop ? (
+              <aside className="w-[388px] shrink-0 border-l border-slate-200 bg-white flex items-center justify-center">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+                  <span>Memuat statistik wilayah…</span>
+                </div>
+              </aside>
+            ) : (
+              <aside className="fixed inset-x-0 bottom-0 z-30 h-[76px] border-t border-slate-200 bg-white rounded-t-2xl shadow-[0_-6px_24px_rgba(15,23,42,0.12)] flex items-center justify-center">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+                  <span>Memuat statistik wilayah…</span>
+                </div>
+              </aside>
+            )
           ) : (
             <RightDashboard
               activeStats={activeStats}
@@ -256,6 +337,10 @@ export default function App() {
               onResetToProvince={handleResetToProvince}
               onExportCsv={handleExportCsv}
               onOpenMethodology={handleOpenMethodology}
+              isBottomSheet={!isDesktop}
+              isExpanded={isDesktop || isBottomSheetExpanded}
+              onToggleExpanded={handleToggleBottomSheet}
+              onCollapse={handleCollapseBottomSheet}
             />
           )}
         </div>

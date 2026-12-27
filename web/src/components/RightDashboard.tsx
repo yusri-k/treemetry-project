@@ -1,5 +1,13 @@
-import { useMemo } from 'react'
-import { Download, Info, RotateCcw, X } from 'lucide-react'
+import { useEffect, useMemo } from 'react'
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FlaskConical,
+  Info,
+  RotateCcw,
+  X,
+} from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -30,6 +38,10 @@ interface RightDashboardProps {
   onResetToProvince: () => void
   onExportCsv: () => void
   onOpenMethodology: () => void
+  isBottomSheet?: boolean
+  isExpanded?: boolean
+  onToggleExpanded?: () => void
+  onCollapse?: () => void
 }
 
 const MAX_REFERENCE_DENSITY_TC_HA = 160
@@ -103,7 +115,24 @@ export function RightDashboard({
   onResetToProvince,
   onExportCsv,
   onOpenMethodology,
+  isBottomSheet = false,
+  isExpanded = true,
+  onToggleExpanded,
+  onCollapse,
 }: RightDashboardProps) {
+  useEffect(() => {
+    if (!isBottomSheet || !isExpanded || !onCollapse) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCollapse()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isBottomSheet, isExpanded, onCollapse])
+
   const densityPct = Math.min(
     100,
     Math.max(0, (activeStats.mean_agbc_tc_ha / MAX_REFERENCE_DENSITY_TC_HA) * 100),
@@ -134,63 +163,12 @@ export function RightDashboard({
     [activeStats.classes, highlightedClassId],
   )
 
-  return (
-    <aside
-      id="stats-dashboard"
-      aria-label="Dashboard Statistik Karbon"
-      className="w-[388px] shrink-0 border-l border-slate-200 bg-white flex flex-col overflow-hidden"
-    >
-      {/* Active Region Header & Actions */}
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 space-y-2">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
-            {isRegionSelected ? 'Kabupaten / Kota Terpilih' : 'Agregasi Provinsi'}
-          </p>
-          <h2
-            id="dashboard-region-title"
-            className="mt-0.5 text-[15px] font-semibold text-slate-900 leading-snug"
-            title={activeStats.name}
-          >
-            {activeStats.name}
-          </h2>
-        </div>
+  const showDetailedBody = !isBottomSheet || isExpanded
 
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <button
-              id="export-csv-btn"
-              type="button"
-              onClick={onExportCsv}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
-              title="Unduh rincian kelas tutupan lahan dan karbon (CSV UTF-8)"
-            >
-              <Download className="w-3 h-3 text-emerald-800" />
-              <span>Ekspor CSV</span>
-            </button>
-
-            {isRegionSelected && (
-              <button
-                id="reset-province-btn"
-                type="button"
-                onClick={onResetToProvince}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-700/30 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100/80 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Reset ke Provinsi</span>
-              </button>
-            )}
-          </div>
-
-          {!isRegionSelected && (
-            <span className="text-[10px] text-slate-500">
-              Klik peta / peringkat untuk filter wilayah
-            </span>
-          )}
-        </div>
-      </div>
-
+  const detailedBody = (
+    <>
       {/* Scrollable KPI + Charts Body */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
         {/* Compact 2x2 KPI Grid */}
         <div className="grid grid-cols-2 gap-2.5">
           {/* KPI 1: Total Area */}
@@ -348,7 +326,7 @@ export function RightDashboard({
           </div>
 
           <div className="relative h-[168px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={180} minHeight={160}>
               <PieChart>
                 <Pie
                   data={classesByArea}
@@ -466,7 +444,7 @@ export function RightDashboard({
           </div>
 
           <div className="h-[208px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={180} minHeight={200}>
               <BarChart
                 data={classesByCarbon}
                 layout="vertical"
@@ -557,6 +535,197 @@ export function RightDashboard({
           </div>
         </div>
       </footer>
+    </>
+  )
+
+  // Mobile & Tablet (< lg): Docked Expandable Bottom Sheet
+  if (isBottomSheet) {
+    return (
+      <>
+        {isExpanded && (
+          <div
+            id="mobile-sheet-backdrop"
+            aria-hidden="true"
+            className="fixed inset-0 top-12 z-20 bg-slate-900/20"
+            onClick={onCollapse}
+          />
+        )}
+
+        <aside
+          id="stats-dashboard"
+          aria-label="Dashboard Statistik Karbon"
+          className={`fixed inset-x-0 bottom-0 z-30 flex flex-col bg-white border-t border-slate-200 rounded-t-2xl shadow-[0_-6px_24px_rgba(15,23,42,0.12)] transition-[max-height] duration-300 ease-out overflow-hidden ${
+            isExpanded ? 'max-h-[82dvh]' : 'max-h-[80px]'
+          }`}
+        >
+          {/* Peek / Drag-Handle Bar */}
+          <div className="shrink-0 bg-slate-50/90 border-b border-slate-200/80 px-4 pt-2 pb-2.5">
+            <button
+              id="mobile-sheet-drag-handle"
+              type="button"
+              onClick={onToggleExpanded}
+              aria-label={isExpanded ? 'Ciutkan panel statistik' : 'Perluas panel statistik'}
+              className="mx-auto mb-2 flex w-16 items-center justify-center py-0.5 cursor-pointer"
+            >
+              <span
+                aria-hidden="true"
+                className="h-1 w-9 rounded-full bg-slate-300"
+              />
+            </button>
+
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onToggleExpanded}
+                className="min-w-0 flex-1 text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 truncate">
+                    {isRegionSelected ? 'Kabupaten / Kota' : 'Provinsi'}
+                  </p>
+                  {isExpanded && metadata.is_mock && (
+                    <span className="sm:hidden inline-flex items-center gap-1 rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.2 text-[9px] font-medium text-amber-900">
+                      <FlaskConical className="w-2.5 h-2.5 text-amber-700" />
+                      <span>Mock · {metadata.epoch_year}</span>
+                    </span>
+                  )}
+                </div>
+                <h2
+                  id="dashboard-region-title"
+                  className="text-sm font-semibold text-slate-900 leading-tight truncate"
+                  title={activeStats.name}
+                >
+                  {activeStats.name}
+                </h2>
+                {!isExpanded && (
+                  <p className="mt-0.5 font-mono text-[11px] text-emerald-900 tabular-nums truncate">
+                    {formatCompact(activeStats.total_agbc_tc)} tC ·{' '}
+                    {formatDecimal(activeStats.mean_agbc_tc_ha)} tC/ha
+                  </p>
+                )}
+              </button>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isRegionSelected && !isExpanded && (
+                  <button
+                    id="mobile-reset-province-btn"
+                    type="button"
+                    onClick={onResetToProvince}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-700/30 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100/80 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+
+                <button
+                  id="mobile-sheet-toggle-btn"
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-label={isExpanded ? 'Ciutkan statistik' : 'Lihat detail statistik'}
+                  onClick={onToggleExpanded}
+                  className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  {isExpanded ? (
+                    <ChevronDown className="w-4 h-4" />
+                  ) : (
+                    <ChevronUp className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {isExpanded && (
+              <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                <button
+                  id="export-csv-btn"
+                  type="button"
+                  onClick={onExportCsv}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
+                  title="Unduh rincian kelas tutupan lahan dan karbon (CSV UTF-8)"
+                >
+                  <Download className="w-3 h-3 text-emerald-800" />
+                  <span>Ekspor CSV</span>
+                </button>
+
+                {isRegionSelected && (
+                  <button
+                    id="reset-province-btn"
+                    type="button"
+                    onClick={onResetToProvince}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-700/30 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100/80 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset ke Provinsi</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {showDetailedBody && detailedBody}
+        </aside>
+      </>
+    )
+  }
+
+  // Desktop (>= lg): Fixed 388px Right Dashboard Panel
+  return (
+    <aside
+      id="stats-dashboard"
+      aria-label="Dashboard Statistik Karbon"
+      className="w-[388px] shrink-0 border-l border-slate-200 bg-white flex flex-col overflow-hidden"
+    >
+      {/* Active Region Header & Actions */}
+      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 space-y-2">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
+            {isRegionSelected ? 'Kabupaten / Kota Terpilih' : 'Agregasi Provinsi'}
+          </p>
+          <h2
+            id="dashboard-region-title"
+            className="mt-0.5 text-[15px] font-semibold text-slate-900 leading-snug"
+            title={activeStats.name}
+          >
+            {activeStats.name}
+          </h2>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <button
+              id="export-csv-btn"
+              type="button"
+              onClick={onExportCsv}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
+              title="Unduh rincian kelas tutupan lahan dan karbon (CSV UTF-8)"
+            >
+              <Download className="w-3 h-3 text-emerald-800" />
+              <span>Ekspor CSV</span>
+            </button>
+
+            {isRegionSelected && (
+              <button
+                id="reset-province-btn"
+                type="button"
+                onClick={onResetToProvince}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-700/30 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100/80 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset ke Provinsi</span>
+              </button>
+            )}
+          </div>
+
+          {!isRegionSelected && (
+            <span className="text-[10px] text-slate-500">
+              Klik peta / peringkat untuk filter wilayah
+            </span>
+          )}
+        </div>
+      </div>
+
+      {detailedBody}
     </aside>
   )
 }

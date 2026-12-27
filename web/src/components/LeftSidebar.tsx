@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Eye,
   EyeOff,
@@ -34,6 +34,9 @@ interface LeftSidebarProps {
   selectedRegionId: string | null
   onSelectRegionFromLeaderboard: (regionId: string) => void
   metadata?: StatsMetadata
+  isDrawer?: boolean
+  isOpen?: boolean
+  onCloseDrawer?: () => void
 }
 
 const METRIC_OPTIONS: Array<{
@@ -81,11 +84,27 @@ export function LeftSidebar({
   selectedRegionId,
   onSelectRegionFromLeaderboard,
   metadata,
+  isDrawer = false,
+  isOpen = true,
+  onCloseDrawer,
 }: LeftSidebarProps) {
   const [activeTab, setActiveTab] = useState<SidebarTab>('layers')
   const [searchQuery, setSearchQuery] = useState('')
   const [leaderboardMetric, setLeaderboardMetric] =
     useState<LeaderboardMetric>('total_agbc_tc')
+
+  useEffect(() => {
+    if (!isDrawer || !isOpen || !onCloseDrawer) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseDrawer()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isDrawer, isOpen, onCloseDrawer])
 
   const activeLayerCount =
     Number(layerState.landCover.visible) +
@@ -124,12 +143,40 @@ export function LeftSidebar({
     )
   }, [regions, leaderboardMetric])
 
-  return (
+  const sidebarContent = (
     <aside
       id="layer-sidebar"
+      role={isDrawer ? 'dialog' : undefined}
+      aria-modal={isDrawer ? true : undefined}
       aria-label="Kontrol Layer, Legenda, dan Peringkat Wilayah"
-      className="w-[296px] shrink-0 border-r border-slate-200 bg-slate-50 flex flex-col overflow-hidden"
+      className={
+        isDrawer
+          ? `relative z-10 w-[min(316px,86vw)] h-full border-r border-slate-200 bg-slate-50 shadow-xl flex flex-col overflow-hidden transition-transform duration-250 ease-out ${
+              isOpen ? 'translate-x-0' : '-translate-x-full'
+            }`
+          : 'w-[296px] shrink-0 border-r border-slate-200 bg-slate-50 flex flex-col overflow-hidden'
+      }
     >
+      {isDrawer && (
+        <div className="px-3.5 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Layers className="w-4 h-4 text-emerald-800 shrink-0" />
+            <span className="text-xs font-semibold text-slate-900 truncate">
+              Layer &amp; Wilayah
+            </span>
+          </div>
+          <button
+            id="close-mobile-drawer-btn"
+            type="button"
+            aria-label="Tutup panel layer dan wilayah"
+            onClick={onCloseDrawer}
+            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Compact 2-Tab Navigation */}
       <div
         role="tablist"
@@ -647,5 +694,28 @@ export function LeftSidebar({
         </div>
       </div>
     </aside>
+  )
+
+  if (!isDrawer) {
+    return sidebarContent
+  }
+
+  return (
+    <div
+      id="mobile-drawer-overlay"
+      aria-hidden={!isOpen}
+      className={`fixed inset-0 z-40 flex transition-opacity duration-200 ${
+        isOpen
+          ? 'opacity-100 pointer-events-auto'
+          : 'opacity-0 pointer-events-none'
+      }`}
+    >
+      <div
+        id="mobile-drawer-backdrop"
+        className="absolute inset-0 bg-slate-900/40"
+        onClick={onCloseDrawer}
+      />
+      {sidebarContent}
+    </div>
   )
 }
