@@ -4,15 +4,17 @@ on:
   push:
     paths:
       - 'web/**'
+      - 'pipelines/schemas/**'
       - '.github/workflows/web-ci.yml'
   pull_request:
     paths:
       - 'web/**'
+      - 'pipelines/schemas/**'
       - '.github/workflows/web-ci.yml'
 
 jobs:
-  typecheck-and-build:
-    name: Typecheck & Build (web)
+  quality-and-build:
+    name: Typecheck, Lint, Test & Build (web)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,7 +35,13 @@ jobs:
         run: npm ci
 
       - name: TypeScript typecheck
-        run: npx tsc --noEmit
+        run: npx tsc -b --noEmit
+
+      - name: Lint with oxlint
+        run: npm run lint
+
+      - name: Run Vitest unit & schema contract tests
+        run: npm run test
 
       - name: Build production bundle
         run: npm run build
