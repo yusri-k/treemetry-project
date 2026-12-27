@@ -2,16 +2,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Header } from './components/Header'
 import { LeftSidebar } from './components/LeftSidebar'
-import { MapCanvas } from './components/MapCanvas'
+import { MapCanvas, type CameraFocusRequest } from './components/MapCanvas'
 import { MethodologyModal } from './components/MethodologyModal'
 import { RightDashboard } from './components/RightDashboard'
 import { DEFAULT_REGION_ID, getRegionConfig } from './config/regions'
 import type {
   AdminBoundaryFeatureCollection,
+  DashboardTab,
   MapLayerState,
   RegionStats,
   TreemetryStatsDataset,
 } from './types/treemetry'
+import { pickDefaultComparePair } from './utils/comparison'
 import { downloadRegionCsv } from './utils/csvExport'
 import { getAgbcMinMax, getClassShareMax } from './utils/geospatial'
 import { hydrateUrlState, parseUrlState, syncUrlState } from './utils/urlState'
@@ -34,16 +36,17 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [isUrlHydrated, setIsUrlHydrated] = useState(false)
 
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('summary')
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null)
+  const [compareRegionAId, setCompareRegionAId] = useState<string | null>(null)
+  const [compareRegionBId, setCompareRegionBId] = useState<string | null>(null)
   const [highlightedClassId, setHighlightedClassId] = useState<number | null>(
     null,
   )
   const [layerState, setLayerState] =
     useState<MapLayerState>(INITIAL_LAYER_STATE)
-  const [cameraFocusRequest, setCameraFocusRequest] = useState<{
-    regionId: string
-    nonce: number
-  } | null>(null)
+  const [cameraFocusRequest, setCameraFocusRequest] =
+    useState<CameraFocusRequest | null>(null)
   const [resetViewCounter, setResetViewCounter] = useState(0)
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false)
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false)
@@ -101,7 +104,7 @@ export default function App() {
         if (hydrated.regionId) {
           const targetRegionId = hydrated.regionId
           setCameraFocusRequest((prev) => ({
-            regionId: targetRegionId,
+            regionIds: [targetRegionId],
             nonce: (prev?.nonce ?? 0) + 1,
           }))
         }
@@ -154,6 +157,38 @@ export default function App() {
     return dataset.province_summary
   }, [dataset, selectedRegionId, regionsById])
 
+  const defaultComparePair = useMemo(
+    () => pickDefaultComparePair(dataset?.regions ?? [], selectedRegionId),
+    [dataset, selectedRegionId],
+  )
+
+  const effectiveCompareAId = useMemo(() => {
+    if (compareRegionAId && regionsById.has(compareRegionAId)) {
+      return compareRegionAId
+    }
+    return defaultComparePair?.regionAId ?? null
+  }, [compareRegionAId, regionsById, defaultComparePair])
+
+  const effectiveCompareBId = useMemo(() => {
+    if (
+      compareRegionBId &&
+      regionsById.has(compareRegionBId) &&
+      compareRegionBId !== effectiveCompareAId
+    ) {
+      return compareRegionBId
+    }
+    if (
+      defaultComparePair &&
+      defaultComparePair.regionBId !== effectiveCompareAId
+    ) {
+      return defaultComparePair.regionBId
+    }
+    const fallback = dataset?.regions.find(
+      (r) => r.id !== effectiveCompareAId,
+    )
+    return fallback?.id ?? null
+  }, [compareRegionBId, regionsById, effectiveCompareAId, defaultComparePair, dataset])
+
   const agbcRange = useMemo(
     () => getAgbcMinMax(dataset?.regions ?? []),
     [dataset],
@@ -199,11 +234,96 @@ export default function App() {
     setHighlightedClassId(null)
   }, [])
 
+  const handleChangeDashboardTab = useCallback(
+    (nextTab: DashboardTab) => {
+      if (nextTab === 'compare' && dataset) {
+        const pair = pickDefaultComparePair(dataset.regions, selectedRegionId)
+        if (pair) {
+          if (selectedRegionId && regionsById.has(selectedRegionId)) {
+            setCompareRegionAId(selectedRegionId)
+            setCompareRegionBId((prevB) =>
+              prevB && prevB !== selectedRegionId && regionsById.has(prevB)
+                ? prevB
+                : pair.regionBId,
+            )
+          } else {
+            setCompareRegionAId((prevA) =>
+              prevA && regionsById.has(prevA) ? prevA : pair.regionAId,
+            )
+            setCompareRegionBId((prevB) =>
+              prevB && regionsById.has(prevB) ? prevB : pair.regionBId,
+            )
+          }
+        }
+      }
+      setDashboardTab(nextTab)
+    },
+    [dataset, selectedRegionId, regionsById],
+  )
+
+  const handleChangeCompareRegionA = useCallback(
+    (nextA: string) => {
+      if (nextA === effectiveCompareBId) return
+      setCompareRegionAId(nextA)
+    },
+    [effectiveCompareBId],
+  )
+
+  const handleChangeCompareRegionB = useCallback(
+    (nextB: string) => {
+      if (nextB === effectiveCompareAId) return
+      setCompareRegionBId(nextB)
+    },
+    [effectiveCompareAId],
+  )
+
+  const handleSwapCompareRegions = useCallback(() => {
+    if (!effectiveCompareAId || !effectiveCompareBId) return
+    setCompareRegionAId(effectiveCompareBId)
+    setCompareRegionBId(effectiveCompareAId)
+  }, [effectiveCompareAId, effectiveCompareBId])
+
+  const handleFocusCompareBoth = useCallback(() => {
+    if (!effectiveCompareAId || !effectiveCompareBId) return
+    setCameraFocusRequest((prev) => ({
+      regionIds: [effectiveCompareAId, effectiveCompareBId],
+      nonce: (prev?.nonce ?? 0) + 1,
+    }))
+    if (!isDesktop) {
+      setIsBottomSheetExpanded(false)
+    }
+  }, [effectiveCompareAId, effectiveCompareBId, isDesktop])
+
+  const handleMapSelectRegion = useCallback(
+    (regionId: string | null) => {
+      if (dashboardTab === 'compare') {
+        if (!regionId) return
+        if (regionId === effectiveCompareBId && effectiveCompareAId) {
+          setCompareRegionAId(effectiveCompareBId)
+          setCompareRegionBId(effectiveCompareAId)
+          return
+        }
+        setCompareRegionAId(regionId)
+        return
+      }
+      setSelectedRegionId(regionId)
+    },
+    [dashboardTab, effectiveCompareAId, effectiveCompareBId],
+  )
+
   const handleSelectRegionFromLeaderboard = useCallback(
     (regionId: string) => {
       setSelectedRegionId(regionId)
+      if (dashboardTab === 'compare') {
+        if (regionId === effectiveCompareBId && effectiveCompareAId) {
+          setCompareRegionAId(effectiveCompareBId)
+          setCompareRegionBId(effectiveCompareAId)
+        } else {
+          setCompareRegionAId(regionId)
+        }
+      }
       setCameraFocusRequest((prev) => ({
-        regionId,
+        regionIds: [regionId],
         nonce: (prev?.nonce ?? 0) + 1,
       }))
       if (!isDesktop) {
@@ -211,7 +331,7 @@ export default function App() {
         setIsBottomSheetExpanded(false)
       }
     },
-    [isDesktop],
+    [isDesktop, dashboardTab, effectiveCompareAId, effectiveCompareBId],
   )
 
   const handleResetToProvince = useCallback(() => {
@@ -297,6 +417,12 @@ export default function App() {
             adminGeoJson={adminGeoJson}
             regionsById={regionsById}
             selectedRegionId={selectedRegionId}
+            compareRegionAId={
+              dashboardTab === 'compare' ? effectiveCompareAId : null
+            }
+            compareRegionBId={
+              dashboardTab === 'compare' ? effectiveCompareBId : null
+            }
             layerState={layerState}
             agbcRange={agbcRange}
             highlightedClass={highlightedClass}
@@ -304,7 +430,7 @@ export default function App() {
             cameraFocusRequest={cameraFocusRequest}
             resetViewCounter={resetViewCounter}
             isMobileViewport={!isDesktop}
-            onSelectRegion={setSelectedRegionId}
+            onSelectRegion={handleMapSelectRegion}
             onClearHighlightClass={handleClearHighlightClass}
             onOpenMobileDrawer={handleOpenMobileDrawer}
           />
@@ -327,11 +453,20 @@ export default function App() {
             )
           ) : (
             <RightDashboard
+              activeTab={dashboardTab}
+              onChangeTab={handleChangeDashboardTab}
               activeStats={activeStats}
               provinceSummary={dataset.province_summary}
+              regions={dataset.regions}
               metadata={dataset.metadata}
               isRegionSelected={selectedRegionId !== null}
               highlightedClassId={highlightedClassId}
+              compareRegionAId={effectiveCompareAId}
+              compareRegionBId={effectiveCompareBId}
+              onChangeCompareRegionA={handleChangeCompareRegionA}
+              onChangeCompareRegionB={handleChangeCompareRegionB}
+              onSwapCompareRegions={handleSwapCompareRegions}
+              onFocusCompareBoth={handleFocusCompareBoth}
               onToggleHighlightClass={handleToggleHighlightClass}
               onClearHighlightClass={handleClearHighlightClass}
               onResetToProvince={handleResetToProvince}

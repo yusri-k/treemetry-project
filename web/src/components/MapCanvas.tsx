@@ -25,11 +25,12 @@ import { formatDecimal, formatInteger } from '../utils/format'
 import {
   AGBC_COLOR_RAMP,
   buildAdminLabelPoints,
-  computeFeatureBounds,
+  computeCombinedBounds,
   enrichAdminGeoJson,
   getDominantClass,
   mixHexWithWhite,
 } from '../utils/geospatial'
+import { COMPARE_COLOR_A, COMPARE_COLOR_B } from './ComparePanel'
 
 setWorkerUrl(maplibreWorkerUrl)
 
@@ -41,15 +42,17 @@ const LANDCOVER_FILL_LAYER_ID = 'treemetry-landcover-fill'
 const AGBC_FILL_LAYER_ID = 'treemetry-agbc-fill'
 const CLASS_FOCUS_FILL_LAYER_ID = 'treemetry-class-focus-fill'
 const HOVER_FILL_LAYER_ID = 'treemetry-hover-fill'
+const COMPARE_B_FILL_LAYER_ID = 'treemetry-admin-compare-b-fill'
 const ADMIN_BORDER_LAYER_ID = 'treemetry-admin-border'
 const ADMIN_SELECTED_BORDER_LAYER_ID = 'treemetry-admin-selected-border'
+const COMPARE_B_BORDER_LAYER_ID = 'treemetry-admin-compare-b-border'
 const ADMIN_LABEL_LAYER_ID = 'treemetry-admin-label'
 
 // Free, zero-API-key Positron vector basemap (CARTO raster tiles now require an API key)
 const POSITRON_BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 
-interface CameraFocusRequest {
-  regionId: string
+export interface CameraFocusRequest {
+  regionIds: string[]
   nonce: number
 }
 
@@ -58,6 +61,8 @@ interface MapCanvasProps {
   adminGeoJson: AdminBoundaryFeatureCollection | null
   regionsById: ReadonlyMap<string, RegionStats>
   selectedRegionId: string | null
+  compareRegionAId: string | null
+  compareRegionBId: string | null
   layerState: MapLayerState
   agbcRange: { min: number; max: number }
   highlightedClass: LandCoverClassStats | null
@@ -123,6 +128,8 @@ export function MapCanvas({
   adminGeoJson,
   regionsById,
   selectedRegionId,
+  compareRegionAId,
+  compareRegionBId,
   layerState,
   agbcRange,
   highlightedClass,
@@ -138,6 +145,7 @@ export function MapCanvas({
   const mapRef = useRef<MapLibreMap | null>(null)
   const hoveredIdRef = useRef<string | null>(null)
   const selectedIdRef = useRef<string | null>(null)
+  const compareBIdRef = useRef<string | null>(null)
   const lastHandledFocusNonceRef = useRef<number>(0)
   const onSelectRegionRef = useRef(onSelectRegion)
   const layerStateRef = useRef(layerState)
@@ -223,6 +231,8 @@ export function MapCanvas({
       setIsMapLoaded(false)
       hoveredIdRef.current = null
       selectedIdRef.current = null
+      compareBIdRef.current = null
+      lastHandledFocusNonceRef.current = 0
       map.remove()
       mapRef.current = null
     }
@@ -339,6 +349,22 @@ export function MapCanvas({
       },
     })
 
+    // Subtle distinct tint for Compare Region B when side-by-side comparison mode is active
+    map.addLayer({
+      id: COMPARE_B_FILL_LAYER_ID,
+      type: 'fill',
+      source: ADMIN_SOURCE_ID,
+      paint: {
+        'fill-color': COMPARE_COLOR_B,
+        'fill-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'compareB'], false],
+          0.16,
+          0,
+        ],
+      },
+    })
+
     // Admin boundary borders
     map.addLayer({
       id: ADMIN_BORDER_LAYER_ID,
@@ -366,7 +392,7 @@ export function MapCanvas({
       },
     })
 
-    // Crisp selected polygon outline (always clearly legible on selection)
+    // Crisp selected polygon / Compare Region A outline
     map.addLayer({
       id: ADMIN_SELECTED_BORDER_LAYER_ID,
       type: 'line',
@@ -386,6 +412,32 @@ export function MapCanvas({
         'line-opacity': [
           'case',
           ['boolean', ['feature-state', 'selected'], false],
+          1,
+          0,
+        ],
+      },
+    })
+
+    // Distinct Compare Region B outline (only active during Compare mode)
+    map.addLayer({
+      id: COMPARE_B_BORDER_LAYER_ID,
+      type: 'line',
+      source: ADMIN_SOURCE_ID,
+      layout: {
+        'line-join': 'round',
+        'line-cap': 'round',
+      },
+      paint: {
+        'line-color': COMPARE_COLOR_B,
+        'line-width': [
+          'case',
+          ['boolean', ['feature-state', 'compareB'], false],
+          3.2,
+          0,
+        ],
+        'line-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'compareB'], false],
           1,
           0,
         ],
@@ -482,27 +534,51 @@ export function MapCanvas({
     }
   }, [isMapLoaded, enrichedGeoJson, labelPointsGeoJson])
 
-  // Sync selected polygon feature state
+  // Sync selected polygon (or Compare Region A) and Compare Region B feature states
   useEffect(() => {
     const map = mapRef.current
     if (!map || !isMapLoaded || !map.getSource(ADMIN_SOURCE_ID)) return
 
-    if (selectedIdRef.current) {
+    const primaryHighlightId = compareRegionAId ?? selectedRegionId
+
+    if (selectedIdRef.current && selectedIdRef.current !== primaryHighlightId) {
       map.setFeatureState(
         { source: ADMIN_SOURCE_ID, id: selectedIdRef.current },
         { selected: false },
       )
     }
 
-    if (selectedRegionId) {
+    if (primaryHighlightId) {
       map.setFeatureState(
-        { source: ADMIN_SOURCE_ID, id: selectedRegionId },
+        { source: ADMIN_SOURCE_ID, id: primaryHighlightId },
         { selected: true },
       )
     }
 
-    selectedIdRef.current = selectedRegionId
-  }, [isMapLoaded, selectedRegionId, enrichedGeoJson])
+    selectedIdRef.current = primaryHighlightId
+
+    if (compareBIdRef.current && compareBIdRef.current !== compareRegionBId) {
+      map.setFeatureState(
+        { source: ADMIN_SOURCE_ID, id: compareBIdRef.current },
+        { compareB: false },
+      )
+    }
+
+    if (compareRegionBId) {
+      map.setFeatureState(
+        { source: ADMIN_SOURCE_ID, id: compareRegionBId },
+        { compareB: true },
+      )
+    }
+
+    compareBIdRef.current = compareRegionBId
+  }, [
+    isMapLoaded,
+    selectedRegionId,
+    compareRegionAId,
+    compareRegionBId,
+    enrichedGeoJson,
+  ])
 
   // Live sync layer visibility, opacity sliders, AGBC ramp, and interactive class highlight
   useEffect(() => {
@@ -582,27 +658,28 @@ export function MapCanvas({
     enrichedGeoJson,
   ])
 
-  // Smoothly fit camera bounds to a regency selected from leaderboard or initial URL state
+  // Smoothly fit camera bounds to one or multiple regencies (leaderboard, initial URL, or Compare focus)
   useEffect(() => {
     if (!cameraFocusRequest || !adminGeoJson) return
     const map = mapRef.current
     if (!map || !isMapLoaded || !map.getSource(ADMIN_SOURCE_ID)) return
     if (lastHandledFocusNonceRef.current === cameraFocusRequest.nonce) return
 
-    const feature = adminGeoJson.features.find(
-      (f) => f.properties.id === cameraFocusRequest.regionId,
+    const idSet = new Set(cameraFocusRequest.regionIds)
+    const targetFeatures = adminGeoJson.features.filter((f) =>
+      idSet.has(f.properties.id),
     )
-    if (!feature) return
+    const bounds = computeCombinedBounds(targetFeatures)
+    if (!bounds) return
 
     lastHandledFocusNonceRef.current = cameraFocusRequest.nonce
-    const bounds = computeFeatureBounds(feature)
     const isMobile = isMobileViewportRef.current
 
     map.fitBounds(bounds, {
       padding: isMobile
         ? { top: 72, bottom: 124, left: 28, right: 28 }
         : { top: 72, bottom: 56, left: 56, right: 56 },
-      maxZoom: 8.5,
+      maxZoom: targetFeatures.length > 1 ? 8.2 : 8.5,
       duration: 650,
       essential: true,
     })
@@ -635,6 +712,15 @@ export function MapCanvas({
     [hoveredStats],
   )
 
+  const compareRegionA = useMemo(
+    () => (compareRegionAId ? regionsById.get(compareRegionAId) ?? null : null),
+    [compareRegionAId, regionsById],
+  )
+  const compareRegionB = useMemo(
+    () => (compareRegionBId ? regionsById.get(compareRegionBId) ?? null : null),
+    [compareRegionBId, regionsById],
+  )
+
   return (
     <main
       id="map-viewport"
@@ -643,7 +729,7 @@ export function MapCanvas({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Top-Left Map HUD Stack: Mobile Drawer Trigger, Active Class Filter & Hover Readout */}
+      {/* Top-Left Map HUD Stack: Mobile Drawer Trigger, Compare Legend, Active Class Filter & Hover Readout */}
       <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col items-start gap-2 max-w-[min(320px,calc(100vw-72px))]">
         {isMobileViewport && onOpenMobileDrawer && (
           <button
@@ -662,6 +748,38 @@ export function MapCanvas({
               />
             )}
           </button>
+        )}
+
+        {compareRegionA && compareRegionB && (
+          <div
+            id="map-compare-legend"
+            className="pointer-events-auto rounded-md border border-slate-300/90 bg-white/95 px-2.5 py-1.5 shadow-sm flex items-center gap-2.5 text-[11px]"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-950">
+              <span
+                aria-hidden="true"
+                className="w-2.5 h-2.5 rounded-xs border-2"
+                style={{ borderColor: COMPARE_COLOR_A }}
+              />
+              <span className="truncate max-w-[110px]">
+                A: {compareRegionA.name}
+              </span>
+            </span>
+            <span className="text-slate-300">vs</span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-sky-950">
+              <span
+                aria-hidden="true"
+                className="w-2.5 h-2.5 rounded-xs border-2"
+                style={{
+                  borderColor: COMPARE_COLOR_B,
+                  backgroundColor: 'rgba(3, 105, 161, 0.14)',
+                }}
+              />
+              <span className="truncate max-w-[110px]">
+                B: {compareRegionB.name}
+              </span>
+            </span>
+          </div>
         )}
 
         {highlightedClass && (
