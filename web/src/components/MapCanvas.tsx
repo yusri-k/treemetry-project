@@ -13,7 +13,7 @@ import type {
   MapLayerMouseEvent,
   MapMouseEvent,
 } from 'maplibre-gl'
-import { X } from 'lucide-react'
+import { Layers, X } from 'lucide-react'
 import type {
   AdminBoundaryFeatureCollection,
   LandCoverClassStats,
@@ -64,8 +64,10 @@ interface MapCanvasProps {
   highlightedClassMaxPct: number
   cameraFocusRequest: CameraFocusRequest | null
   resetViewCounter: number
+  isMobileViewport: boolean
   onSelectRegion: (regionId: string | null) => void
   onClearHighlightClass: () => void
+  onOpenMobileDrawer?: () => void
 }
 
 function buildAgbcColorExpression(min: number, max: number): ExpressionSpecification {
@@ -127,16 +129,20 @@ export function MapCanvas({
   highlightedClassMaxPct,
   cameraFocusRequest,
   resetViewCounter,
+  isMobileViewport,
   onSelectRegion,
   onClearHighlightClass,
+  onOpenMobileDrawer,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const hoveredIdRef = useRef<string | null>(null)
   const selectedIdRef = useRef<string | null>(null)
+  const lastHandledFocusNonceRef = useRef<number>(0)
   const onSelectRegionRef = useRef(onSelectRegion)
   const layerStateRef = useRef(layerState)
   const agbcRangeRef = useRef(agbcRange)
+  const isMobileViewportRef = useRef(isMobileViewport)
 
   const [isMapLoaded, setIsMapLoaded] = useState(false)
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null)
@@ -145,7 +151,8 @@ export function MapCanvas({
     onSelectRegionRef.current = onSelectRegion
     layerStateRef.current = layerState
     agbcRangeRef.current = agbcRange
-  }, [onSelectRegion, layerState, agbcRange])
+    isMobileViewportRef.current = isMobileViewport
+  }, [onSelectRegion, layerState, agbcRange, isMobileViewport])
 
   const enrichedGeoJson = useMemo(() => {
     if (!adminGeoJson) return null
@@ -162,12 +169,13 @@ export function MapCanvas({
     [hoveredRegionId, regionsById],
   )
 
-  // Initialize MapLibre GL map once per region config
+  // Initialize MapLibre GL map once per region config and watch container resizes
   useEffect(() => {
-    if (!containerRef.current) return
+    const container = containerRef.current
+    if (!container) return
 
     const map = new MapLibreMap({
-      container: containerRef.current,
+      container,
       style: POSITRON_BASEMAP_STYLE,
       center: regionConfig.center,
       zoom: regionConfig.zoom,
@@ -191,7 +199,27 @@ export function MapCanvas({
 
     mapRef.current = map
 
+    let resizeRafId: number | null = null
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (resizeRafId !== null) {
+              window.cancelAnimationFrame(resizeRafId)
+            }
+            resizeRafId = window.requestAnimationFrame(() => {
+              resizeRafId = null
+              map.resize()
+            })
+          })
+        : null
+
+    resizeObserver?.observe(container)
+
     return () => {
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId)
+      }
+      resizeObserver?.disconnect()
       setIsMapLoaded(false)
       hoveredIdRef.current = null
       selectedIdRef.current = null
@@ -554,25 +582,31 @@ export function MapCanvas({
     enrichedGeoJson,
   ])
 
-  // Smoothly fit camera bounds to a regency selected from the leaderboard
+  // Smoothly fit camera bounds to a regency selected from leaderboard or initial URL state
   useEffect(() => {
     if (!cameraFocusRequest || !adminGeoJson) return
     const map = mapRef.current
-    if (!map || !isMapLoaded) return
+    if (!map || !isMapLoaded || !map.getSource(ADMIN_SOURCE_ID)) return
+    if (lastHandledFocusNonceRef.current === cameraFocusRequest.nonce) return
 
     const feature = adminGeoJson.features.find(
       (f) => f.properties.id === cameraFocusRequest.regionId,
     )
     if (!feature) return
 
+    lastHandledFocusNonceRef.current = cameraFocusRequest.nonce
     const bounds = computeFeatureBounds(feature)
+    const isMobile = isMobileViewportRef.current
+
     map.fitBounds(bounds, {
-      padding: { top: 72, bottom: 56, left: 56, right: 56 },
+      padding: isMobile
+        ? { top: 72, bottom: 124, left: 28, right: 28 }
+        : { top: 72, bottom: 56, left: 56, right: 56 },
       maxZoom: 8.5,
       duration: 650,
       essential: true,
     })
-  }, [cameraFocusRequest, adminGeoJson, isMapLoaded])
+  }, [cameraFocusRequest, adminGeoJson, isMapLoaded, enrichedGeoJson])
 
   // Smoothly return viewport to province overview when reset is clicked
   useEffect(() => {
@@ -609,8 +643,27 @@ export function MapCanvas({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Top-Left Map HUD Stack: Active Class Filter Banner & Hover Readout */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col items-start gap-2 max-w-[320px]">
+      {/* Top-Left Map HUD Stack: Mobile Drawer Trigger, Active Class Filter & Hover Readout */}
+      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col items-start gap-2 max-w-[min(320px,calc(100vw-72px))]">
+        {isMobileViewport && onOpenMobileDrawer && (
+          <button
+            id="mobile-drawer-trigger"
+            type="button"
+            onClick={onOpenMobileDrawer}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-slate-300/90 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-900 shadow-sm hover:bg-white transition-colors cursor-pointer"
+          >
+            <Layers className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
+            <span>Layer &amp; Wilayah</span>
+            {highlightedClass && (
+              <span
+                id="mobile-drawer-filter-indicator"
+                aria-label="Filter kelas aktif"
+                className="w-2 h-2 rounded-full bg-emerald-700 ring-2 ring-emerald-200 shrink-0"
+              />
+            )}
+          </button>
+        )}
+
         {highlightedClass && (
           <div
             id="map-class-filter-badge"
