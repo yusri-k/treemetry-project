@@ -373,8 +373,6 @@ export default function App() {
     <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-50 text-slate-900">
       <Header
         regionName={regionConfig.shortName}
-        epochYear={dataset?.metadata.epoch_year}
-        isMock={dataset?.metadata.is_mock ?? true}
         onOpenMethodology={handleOpenMethodology}
       />
 
