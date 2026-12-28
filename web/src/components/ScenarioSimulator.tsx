@@ -1,13 +1,5 @@
 import { useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Info,
-  MapPin,
-  Minus,
-  RotateCcw,
-} from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -51,9 +43,9 @@ function ScenarioBarTooltip({ active, payload }: ScenarioTooltipProps) {
   const pt = payload[0].payload
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2 shadow-md text-[11px]">
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-md text-xs">
       <p className="font-semibold text-slate-900">{pt.label}</p>
-      <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-600 tabular-nums">
+      <div className="mt-1 space-y-0.5 text-slate-600 tabular-nums">
         <p>AGBC: {formatInteger(pt.agbc_tc)} tC</p>
         <p>CO₂e: {formatInteger(pt.co2e_tco2e)} tCO₂e</p>
         <p>Densitas: {formatDecimal(pt.mean_agbc_tc_ha)} tC/ha</p>
@@ -229,70 +221,56 @@ export function ScenarioSimulator({
   return (
     <div
       id="scenario-simulator"
-      className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5"
+      className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
     >
-      {/* Active Simulation Scope Banner */}
-      <section
+      {/* Active Scope Header */}
+      <div
         id="scenario-scope-banner"
-        className="rounded-lg border border-emerald-200/80 bg-emerald-50/55 px-3 py-2.5 flex items-start justify-between gap-2"
+        className="flex items-center justify-between gap-2"
       >
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
-            <MapPin className="w-3 h-3 shrink-0" />
-            <span>
-              {isRegionSelected ? 'Wilayah Simulasi' : 'Simulasi Tingkat Provinsi'}
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate">
+          <p className="text-xs text-slate-500">Wilayah simulasi</p>
+          <p className="text-sm font-semibold text-slate-900 truncate">
             {activeStats.name}
-          </p>
-          <p className="mt-0.5 text-[10px] text-slate-600">
-            Klik poligon di peta untuk menguji skenario di kabupaten lain.
           </p>
         </div>
 
-        {isRegionSelected && (
-          <button
-            type="button"
-            onClick={onResetToProvince}
-            className="inline-flex items-center gap-1 rounded border border-emerald-700/30 bg-white px-2 py-1 text-[10px] font-semibold text-emerald-900 hover:bg-emerald-100/70 transition-colors cursor-pointer shrink-0"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Provinsi</span>
-          </button>
-        )}
-      </section>
-
-      {/* Interactive Scenario Controls */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Parameter Transisi Lahan
-          </h3>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isRegionSelected && (
+            <button
+              type="button"
+              onClick={onResetToProvince}
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              Provinsi
+            </button>
+          )}
           <button
             id="scenario-reset-btn"
             type="button"
             onClick={handleResetScenario}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
           >
-            <RotateCcw className="w-3 h-3" />
-            <span>Reset Simulasi</span>
+            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+            <span>Reset</span>
           </button>
         </div>
+      </div>
 
-        {/* Source Class */}
-        <div className="space-y-1">
+      {/* Controls */}
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-3.5">
+        <div className="space-y-1.5">
           <label
             htmlFor="scenario-source-select"
-            className="block text-[11px] font-medium text-slate-700"
+            className="block text-xs font-medium text-slate-600"
           >
-            Kelas Asal (Dari)
+            Dari kelas
           </label>
           <select
             id="scenario-source-select"
             value={effectiveSourceId ?? ''}
             onChange={(e) => handleSourceChange(Number(e.target.value))}
-            className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-emerald-700 focus:outline-none"
+            className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none"
           >
             {validSources.map((cls) => (
               <option key={cls.class_id} value={cls.class_id}>
@@ -303,41 +281,39 @@ export function ScenarioSimulator({
           </select>
         </div>
 
-        {/* Target Class */}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label
             htmlFor="scenario-target-select"
-            className="block text-[11px] font-medium text-slate-700"
+            className="block text-xs font-medium text-slate-600"
           >
-            Kelas Tujuan (Menjadi)
+            Menjadi kelas
           </label>
           <select
             id="scenario-target-select"
             value={effectiveTargetId ?? ''}
             onChange={(e) => setSelectedTargetId(Number(e.target.value))}
-            className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-emerald-700 focus:outline-none"
+            className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none"
           >
             {targetCandidates.map((cls) => (
               <option key={cls.class_id} value={cls.class_id}>
                 {cls.class_name} ({formatDecimal(cls.densityTcHa)} tC/ha
-                {cls.isProvinceFallback ? ' · ref. prov.' : ''})
+                {cls.isProvinceFallback ? ' · prov.' : ''})
               </option>
             ))}
           </select>
         </div>
 
-        {/* Conversion Percentage Slider + Quick Presets */}
-        <div className="space-y-2 pt-0.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="scenario-conversion-slider"
-              className="text-[11px] font-medium text-slate-700"
+              className="text-xs font-medium text-slate-600"
             >
-              Persentase Konversi
+              Konversi
             </label>
             <span
               id="scenario-conversion-pct"
-              className="font-mono text-xs font-semibold text-emerald-900 tabular-nums"
+              className="text-sm font-semibold text-slate-900 tabular-nums"
             >
               {conversionPct}%
             </span>
@@ -354,18 +330,18 @@ export function ScenarioSimulator({
             className="treemetry-slider w-full"
           />
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-1.5">
               {PRESET_PCTS.map((pct) => (
                 <button
                   key={pct}
                   id={`scenario-preset-${pct}`}
                   type="button"
                   onClick={() => setConversionPct(pct)}
-                  className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border transition-colors cursor-pointer ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium tabular-nums border transition-colors cursor-pointer ${
                     conversionPct === pct
-                      ? 'border-emerald-700 bg-emerald-900 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      ? 'border-emerald-800 bg-emerald-900 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   {pct}%
@@ -376,99 +352,78 @@ export function ScenarioSimulator({
             {result && (
               <span
                 id="scenario-converted-area"
-                className="font-mono text-[10px] text-slate-600 tabular-nums text-right"
+                className="text-xs text-slate-500 tabular-nums"
               >
-                {formatInteger(result.convertedAreaHa)} ha (
-                {result.convertedRegionSharePct.toFixed(1)}% wil.)
+                {formatCompact(result.convertedAreaHa)} ha (
+                {result.convertedRegionSharePct.toFixed(1)}%)
               </span>
             )}
           </div>
         </div>
       </section>
 
-      {/* Impact Readout Card */}
+      {/* Impact Summary */}
       {result && (
         <>
           <section
             id="scenario-impact-card"
             aria-live="polite"
-            className={`rounded-lg border p-3.5 space-y-3 ${
+            className={`rounded-lg border p-4 space-y-3 ${
               isEmission
-                ? 'border-rose-200 bg-rose-50/75 text-rose-950'
+                ? 'border-rose-200 bg-rose-50/60 text-rose-950'
                 : isSequestration
-                  ? 'border-emerald-200 bg-emerald-50/75 text-emerald-950'
+                  ? 'border-emerald-200 bg-emerald-50/60 text-emerald-950'
                   : 'border-slate-200 bg-slate-50 text-slate-900'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 id="scenario-direction-badge"
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                className={`text-xs font-semibold ${
                   isEmission
-                    ? 'bg-rose-100 text-rose-900'
+                    ? 'text-rose-800'
                     : isSequestration
-                      ? 'bg-emerald-100 text-emerald-900'
-                      : 'bg-slate-200 text-slate-700'
+                      ? 'text-emerald-800'
+                      : 'text-slate-600'
                 }`}
               >
-                {isEmission ? (
-                  <ArrowUpRight className="w-3 h-3" />
-                ) : isSequestration ? (
-                  <ArrowDownRight className="w-3 h-3" />
-                ) : (
-                  <Minus className="w-3 h-3" />
-                )}
-                <span>
-                  {isEmission
-                    ? 'Potensi Emisi'
-                    : isSequestration
-                      ? 'Potensi Serapan / Restorasi'
-                      : 'Dampak Netral'}
-                </span>
+                {isEmission
+                  ? 'Potensi Emisi'
+                  : isSequestration
+                    ? 'Potensi Serapan'
+                    : 'Netral'}
               </span>
-
-              <span className="font-mono text-[10px] opacity-80 tabular-nums">
-                Δ {result.deltaDensityTcHa >= 0 ? '+' : ''}
+              <span className="text-xs opacity-75 tabular-nums">
+                {result.deltaDensityTcHa >= 0 ? '+' : ''}
                 {formatDecimal(result.deltaDensityTcHa)} tC/ha
               </span>
             </div>
 
-            <div>
-              <p className="text-[10px] font-medium uppercase tracking-wide opacity-75">
-                Estimasi Dampak CO₂e
+            <div title={`${formatInteger(result.netCo2eFluxTco2e)} tCO2e`}>
+              <p
+                id="scenario-co2e-flux"
+                className="text-xl font-semibold tracking-tight tabular-nums"
+              >
+                {result.netCo2eFluxTco2e > 0 ? '+' : ''}
+                {formatCompact(result.netCo2eFluxTco2e)}{' '}
+                <span className="text-xs font-normal opacity-80">tCO₂e</span>
               </p>
-              <div className="mt-0.5 flex items-baseline gap-1.5 flex-wrap">
-                <span
-                  id="scenario-co2e-flux"
-                  className="text-xl font-bold tracking-tight tabular-nums"
-                >
-                  {result.netCo2eFluxTco2e > 0 ? '+' : ''}
-                  {formatInteger(result.netCo2eFluxTco2e)}
-                </span>
-                <span className="font-mono text-xs font-semibold opacity-80">
-                  tCO₂e
-                </span>
-                <span className="font-mono text-[10px] opacity-70 tabular-nums">
-                  ({result.netCo2eFluxTco2e > 0 ? '+' : ''}
-                  {formatCompact(result.netCo2eFluxTco2e)})
-                </span>
-              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-black/10 text-[11px]">
+            <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-black/10 text-xs">
               <div>
-                <p className="text-[10px] opacity-75">Luas Terkonversi</p>
-                <p className="mt-0.5 font-mono font-semibold tabular-nums">
+                <p className="opacity-70">Luas terkonversi</p>
+                <p className="mt-0.5 font-semibold tabular-nums">
                   {formatInteger(result.convertedAreaHa)} ha
                 </p>
               </div>
               <div>
-                <p className="text-[10px] opacity-75">Perubahan Stok AGBC</p>
-                <p className="mt-0.5 font-mono font-semibold tabular-nums">
+                <p className="opacity-70">Perubahan AGBC</p>
+                <p className="mt-0.5 font-semibold tabular-nums">
                   {result.deltaAgbcTc > 0 ? '+' : ''}
                   {formatCompact(result.deltaAgbcTc)} tC (
                   {result.stockChangePct > 0 ? '+' : ''}
-                  {result.stockChangePct.toFixed(2)}%)
+                  {result.stockChangePct.toFixed(1)}%)
                 </p>
               </div>
             </div>
@@ -476,39 +431,27 @@ export function ScenarioSimulator({
             {result.usedProvinceDensityFallback && (
               <p
                 id="scenario-fallback-note"
-                className="flex items-start gap-1.5 rounded bg-white/80 px-2 py-1.5 text-[10px] text-slate-700 leading-snug"
+                className="text-xs text-slate-700 bg-white/80 rounded-md px-2.5 py-1.5"
               >
-                <Info className="w-3 h-3 text-emerald-800 mt-0.5 shrink-0" />
-                <span>
-                  Kelas tujuan tidak memiliki luas di wilayah ini; densitas
-                  rata-rata tingkat provinsi (
-                  {formatDecimal(result.targetDensityTcHa)} tC/ha) digunakan
-                  sebagai referensi.
-                </span>
+                Menggunakan densitas rata-rata provinsi (
+                {formatDecimal(result.targetDensityTcHa)} tC/ha) untuk kelas
+                tujuan.
               </p>
             )}
           </section>
 
-          {/* Baseline vs Simulated Comparison Chart */}
+          {/* Baseline vs Simulated Chart */}
           <section
             id="scenario-comparison-chart"
             aria-labelledby="scenario-chart-heading"
-            className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5"
+            className="rounded-lg border border-slate-200 bg-white p-4 space-y-3"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3
-                  id="scenario-chart-heading"
-                  className="text-xs font-semibold text-slate-900"
-                >
-                  Baseline vs. Simulasi
-                </h3>
-                <p className="text-[10px] text-slate-500">
-                  Total stok AGBC (tC) dan densitas rata-rata (tC/ha)
-                </p>
-              </div>
-              <span className="font-mono text-[10px] text-slate-400">tC</span>
-            </div>
+            <h3
+              id="scenario-chart-heading"
+              className="text-sm font-semibold text-slate-900"
+            >
+              Baseline vs. Simulasi
+            </h3>
 
             <div className="h-[144px] w-full">
               <ResponsiveContainer
@@ -519,7 +462,7 @@ export function ScenarioSimulator({
               >
                 <BarChart
                   data={chartData}
-                  margin={{ top: 6, right: 12, left: 4, bottom: 2 }}
+                  margin={{ top: 6, right: 12, left: 0, bottom: 2 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -528,23 +471,19 @@ export function ScenarioSimulator({
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: '#334155', fontWeight: 500 }}
-                    axisLine={{ stroke: '#CBD5E1' }}
+                    tick={{ fontSize: 12, fill: '#334155' }}
+                    axisLine={{ stroke: '#E2E8F0' }}
                     tickLine={false}
                   />
                   <YAxis
                     width={52}
                     tickFormatter={(val: number) => formatCompact(val)}
-                    tick={{
-                      fontSize: 10,
-                      fill: '#64748B',
-                      fontFamily: 'var(--font-mono)',
-                    }}
+                    tick={{ fontSize: 11, fill: '#64748B' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: '#F1F5F9' }}
+                    cursor={{ fill: '#F8FAFC' }}
                     content={<ScenarioBarTooltip />}
                   />
                   <Bar
@@ -561,31 +500,22 @@ export function ScenarioSimulator({
               </ResponsiveContainer>
             </div>
 
-            {/* Paired Mean Carbon Density Comparison Strip */}
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-              <div className="rounded bg-slate-50 px-2.5 py-1.5">
-                <p className="text-[10px] text-slate-500">Densitas Baseline</p>
-                <p className="mt-0.5 font-mono text-xs font-semibold text-slate-800 tabular-nums">
+            <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-slate-100 text-xs">
+              <div>
+                <p className="text-slate-500">Densitas baseline</p>
+                <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
                   {formatDecimal(result.baselineMeanAgbcTcHa)} tC/ha
                 </p>
               </div>
-              <div
-                className={`rounded px-2.5 py-1.5 ${
-                  isEmission
-                    ? 'bg-rose-50/80'
-                    : isSequestration
-                      ? 'bg-emerald-50/80'
-                      : 'bg-slate-50'
-                }`}
-              >
-                <p className="text-[10px] text-slate-500">Densitas Simulasi</p>
+              <div>
+                <p className="text-slate-500">Densitas simulasi</p>
                 <p
-                  className={`mt-0.5 font-mono text-xs font-semibold tabular-nums ${
+                  className={`mt-0.5 text-sm font-semibold tabular-nums ${
                     isEmission
-                      ? 'text-rose-900'
+                      ? 'text-rose-800'
                       : isSequestration
-                        ? 'text-emerald-900'
-                        : 'text-slate-800'
+                        ? 'text-emerald-800'
+                        : 'text-slate-900'
                   }`}
                 >
                   {formatDecimal(result.simulatedMeanAgbcTcHa)} tC/ha
@@ -596,26 +526,15 @@ export function ScenarioSimulator({
         </>
       )}
 
-      {/* Mandatory Scientific Disclaimer */}
-      <section
+      {/* Quiet Scientific Footnote */}
+      <p
         id="scenario-disclaimer"
-        className="rounded-lg border border-amber-200/90 bg-amber-50/70 p-3 flex items-start gap-2"
+        className="text-xs text-slate-500 leading-relaxed"
       >
-        <AlertTriangle className="w-3.5 h-3.5 text-amber-800 mt-0.5 shrink-0" />
-        <div className="space-y-0.5 text-[10px] text-amber-950/90 leading-relaxed">
-          <p className="font-semibold uppercase tracking-wider text-amber-900">
-            Batasan Model Simulasi (First-Order AGBC)
-          </p>
-          <p>
-            Kalkulator ini menggunakan model{' '}
-            <strong>first-order steady-state AGBC stock-difference</strong>{' '}
-            (transisi instan antar densitas rata-rata kelas vegetasi atas
-            permukaan) dan <strong>tidak</strong> memperhitungkan emisi drainase
-            atau subsidensi lahan gambut, karbon organik tanah, dinamika
-            kebakaran, maupun kurva pertumbuhan ulang multi-tahun.
-          </p>
-        </div>
-      </section>
+        Estimasi statis berbasis selisih densitas rata-rata AGBC antar kelas;
+        tidak mencakup emisi gambut, karbon tanah, kebakaran, atau pertumbuhan
+        ulang multi-tahun.
+      </p>
     </div>
   )
 }

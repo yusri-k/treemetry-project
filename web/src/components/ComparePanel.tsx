@@ -16,10 +16,10 @@ import {
   type MetricDelta,
 } from '../utils/comparison'
 import { downloadComparisonCsv } from '../utils/csvExport'
-import { formatCompact, formatDecimal, formatInteger } from '../utils/format'
+import { formatCompact, formatDecimal } from '../utils/format'
 
-export const COMPARE_COLOR_A = '#065F46' // Deep forest emerald
-export const COMPARE_COLOR_B = '#0369A1' // Contrasting cartographic slate-blue
+export const COMPARE_COLOR_A = '#065F46'
+export const COMPARE_COLOR_B = '#0369A1'
 
 type CompareChartMetric = 'area_pct' | 'agbc_tc'
 
@@ -64,28 +64,28 @@ function CompareBarTooltip({
   const row = payload[0].payload
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2 shadow-md text-[11px] max-w-[240px]">
-      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-md text-xs max-w-[240px]">
+      <div className="flex items-center gap-2 font-semibold text-slate-900">
         <span
-          className="w-2.5 h-2.5 rounded-xs shrink-0 border border-black/10"
+          className="w-2.5 h-2.5 rounded-sm shrink-0"
           style={{ backgroundColor: row.color_hex }}
         />
         <span className="truncate">{row.class_name}</span>
       </div>
-      <div className="mt-1.5 space-y-1 font-mono text-[10px] tabular-nums">
-        <div className="flex items-center justify-between gap-2 text-emerald-900">
-          <span className="truncate font-sans font-medium">A · {nameA}</span>
+      <div className="mt-1.5 space-y-1 tabular-nums">
+        <div className="flex items-center justify-between gap-3 text-emerald-900">
+          <span className="truncate">{nameA}</span>
           <span className="shrink-0 font-semibold">
             {metric === 'area_pct'
-              ? `${row.area_pct_a.toFixed(1)}% (${formatCompact(row.area_ha_a)} ha)`
+              ? `${row.area_pct_a.toFixed(1)}%`
               : `${formatCompact(row.agbc_tc_a)} tC`}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2 text-sky-900">
-          <span className="truncate font-sans font-medium">B · {nameB}</span>
+        <div className="flex items-center justify-between gap-3 text-sky-900">
+          <span className="truncate">{nameB}</span>
           <span className="shrink-0 font-semibold">
             {metric === 'area_pct'
-              ? `${row.area_pct_b.toFixed(1)}% (${formatCompact(row.area_ha_b)} ha)`
+              ? `${row.area_pct_b.toFixed(1)}%`
               : `${formatCompact(row.agbc_tc_b)} tC`}
           </span>
         </div>
@@ -122,8 +122,8 @@ export function ComparePanel({
 
   if (regions.length < 2) {
     return (
-      <div className="flex-1 overflow-y-auto p-4 text-xs text-slate-500">
-        Minimal dua kabupaten/kota diperlukan untuk fitur perbandingan.
+      <div className="flex-1 overflow-y-auto p-4 text-sm text-slate-500">
+        Minimal dua wilayah diperlukan untuk perbandingan.
       </div>
     )
   }
@@ -144,13 +144,13 @@ export function ComparePanel({
     ? [
         {
           key: 'area',
-          label: 'Luas Total',
+          label: 'Luas',
           delta: comparison.metrics.totalAreaHa,
           formatValue: (v) => `${formatCompact(v)} ha`,
         },
         {
           key: 'agbc',
-          label: 'Total AGBC',
+          label: 'Stok Karbon',
           delta: comparison.metrics.totalAgbcTc,
           formatValue: (v) => `${formatCompact(v)} tC`,
         },
@@ -162,13 +162,13 @@ export function ComparePanel({
         },
         {
           key: 'density',
-          label: 'Densitas Karbon',
+          label: 'Densitas',
           delta: comparison.metrics.meanAgbcTcHa,
           formatValue: (v) => `${formatDecimal(v)} tC/ha`,
         },
         {
           key: 'forest',
-          label: 'Luas Hutan',
+          label: 'Hutan Alam',
           delta: comparison.metrics.forestAreaHa,
           formatValue: (v) => `${formatCompact(v)} ha`,
           subA: `${comparison.metrics.forestAreaPct.valueA.toFixed(1)}%`,
@@ -180,16 +180,15 @@ export function ComparePanel({
   return (
     <div
       id="compare-panel"
-      className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5"
+      className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
     >
-      {/* Region A & Region B Selectors */}
-      <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
-          {/* Region A */}
-          <div className="min-w-0 space-y-1">
+      {/* Region Selectors */}
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="compare-select-a"
-              className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-900"
+              className="flex items-center gap-1.5 text-xs font-medium text-slate-600"
             >
               <span
                 aria-hidden="true"
@@ -202,7 +201,7 @@ export function ComparePanel({
               id="compare-select-a"
               value={regionAId ?? ''}
               onChange={(e) => onChangeRegionA(e.target.value)}
-              className="w-full rounded-md border border-emerald-700/35 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-900 focus:border-emerald-700 focus:outline-none truncate"
+              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-emerald-700 focus:outline-none truncate"
             >
               {regions.map((region) => (
                 <option
@@ -216,23 +215,21 @@ export function ComparePanel({
             </select>
           </div>
 
-          {/* Swap Button */}
           <button
             id="compare-swap-btn"
             type="button"
             onClick={onSwapRegions}
             aria-label="Tukar Wilayah A dan Wilayah B"
-            title="Tukar (A ↔ B)"
-            className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+            title="Tukar"
+            className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
           >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <ArrowLeftRight className="w-4 h-4" />
           </button>
 
-          {/* Region B */}
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="compare-select-b"
-              className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-sky-900"
+              className="flex items-center gap-1.5 text-xs font-medium text-slate-600"
             >
               <span
                 aria-hidden="true"
@@ -245,7 +242,7 @@ export function ComparePanel({
               id="compare-select-b"
               value={regionBId ?? ''}
               onChange={(e) => onChangeRegionB(e.target.value)}
-              className="w-full rounded-md border border-sky-700/35 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-900 focus:border-sky-700 focus:outline-none truncate"
+              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-sky-700 focus:outline-none truncate"
             >
               {regions.map((region) => (
                 <option
@@ -260,16 +257,15 @@ export function ComparePanel({
           </div>
         </div>
 
-        {/* Map Focus & CSV Actions */}
-        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+        <div className="flex items-center gap-2">
           <button
             id="compare-focus-both-btn"
             type="button"
             onClick={onFocusBothOnMap}
-            className="inline-flex items-center gap-1 rounded-md border border-emerald-700/30 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100/80 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
           >
-            <Crosshair className="w-3 h-3" />
-            <span>Fokus Peta ke Keduanya</span>
+            <Crosshair className="w-3.5 h-3.5 text-emerald-800" />
+            <span>Fokus Peta</span>
           </button>
 
           <button
@@ -277,9 +273,9 @@ export function ComparePanel({
             type="button"
             onClick={handleExportCsv}
             disabled={!comparison}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3 h-3 text-emerald-800" />
+            <Download className="w-3.5 h-3.5 text-slate-500" />
             <span>Ekspor CSV</span>
           </button>
         </div>
@@ -287,83 +283,79 @@ export function ComparePanel({
 
       {comparison && (
         <>
-          {/* Compact Side-by-Side KPI Matrix */}
+          {/* KPI Matrix */}
           <section
             id="compare-kpi-matrix"
-            aria-label="Matriks Perbandingan KPI"
+            aria-label="Matriks Perbandingan"
             className="rounded-lg border border-slate-200 bg-white overflow-hidden"
           >
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-2 pl-3 pr-1.5">Metrik</th>
-                  <th className="py-2 px-1.5 text-right text-emerald-900">
-                    <span className="inline-flex items-center gap-1">
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <th className="py-2.5 pl-3.5 pr-2">Metrik</th>
+                  <th className="py-2.5 px-2 text-right">
+                    <span className="inline-flex items-center gap-1 text-slate-700">
                       <span
-                        className="w-1.5 h-1.5 rounded-full"
+                        className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: COMPARE_COLOR_A }}
                       />
                       A
                     </span>
                   </th>
-                  <th className="py-2 px-1.5 text-right text-sky-900">
-                    <span className="inline-flex items-center gap-1">
+                  <th className="py-2.5 px-2 text-right">
+                    <span className="inline-flex items-center gap-1 text-slate-700">
                       <span
-                        className="w-1.5 h-1.5 rounded-full"
+                        className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: COMPARE_COLOR_B }}
                       />
                       B
                     </span>
                   </th>
-                  <th className="py-2 pl-1.5 pr-3 text-right">Δ (A vs B)</th>
+                  <th className="py-2.5 pl-2 pr-3.5 text-right">Selisih</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[11px]">
+              <tbody className="divide-y divide-slate-100 text-xs">
                 {kpiRows.map((row) => {
                   const aLeads = row.delta.diff > 0
                   const bLeads = row.delta.diff < 0
 
                   return (
-                    <tr key={row.key} className="hover:bg-slate-50/70">
-                      <td className="py-2 pl-3 pr-1.5 font-medium text-slate-700">
+                    <tr key={row.key}>
+                      <td className="py-2.5 pl-3 pr-1.5 font-medium text-slate-700 whitespace-nowrap">
                         {row.label}
                       </td>
                       <td
-                        className={`py-2 px-1.5 text-right font-mono tabular-nums ${
+                        className={`py-2.5 px-1.5 text-right tabular-nums whitespace-nowrap ${
                           aLeads
-                            ? 'font-semibold text-emerald-950'
+                            ? 'font-semibold text-slate-900'
                             : 'text-slate-600'
                         }`}
                       >
                         <div>{row.formatValue(row.delta.valueA)}</div>
                         {row.subA && (
-                          <div className="text-[9px] text-slate-400">
-                            {row.subA}
-                          </div>
+                          <div className="text-slate-400">{row.subA}</div>
                         )}
                       </td>
                       <td
-                        className={`py-2 px-1.5 text-right font-mono tabular-nums ${
+                        className={`py-2.5 px-1.5 text-right tabular-nums whitespace-nowrap ${
                           bLeads
-                            ? 'font-semibold text-sky-950'
+                            ? 'font-semibold text-slate-900'
                             : 'text-slate-600'
                         }`}
                       >
                         <div>{row.formatValue(row.delta.valueB)}</div>
                         {row.subB && (
-                          <div className="text-[9px] text-slate-400">
-                            {row.subB}
-                          </div>
+                          <div className="text-slate-400">{row.subB}</div>
                         )}
                       </td>
-                      <td className="py-2 pl-1.5 pr-3 text-right font-mono text-[10px] tabular-nums">
+                      <td className="py-2.5 pl-1.5 pr-3 text-right tabular-nums whitespace-nowrap">
                         <span
-                          className={`inline-block rounded px-1.5 py-0.5 font-semibold ${
+                          className={`font-medium ${
                             aLeads
-                              ? 'bg-emerald-50 text-emerald-800'
+                              ? 'text-emerald-800'
                               : bLeads
-                                ? 'bg-sky-50 text-sky-800'
-                                : 'bg-slate-100 text-slate-500'
+                                ? 'text-sky-800'
+                                : 'text-slate-500'
                           }`}
                         >
                           {formatDeltaPct(row.delta)}
@@ -374,52 +366,35 @@ export function ComparePanel({
                 })}
               </tbody>
             </table>
-            <div className="border-t border-slate-100 bg-slate-50/60 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-              <span className="truncate">
-                <strong className="text-emerald-900">A:</strong>{' '}
-                {comparison.regionA.name}
-              </span>
-              <span className="truncate">
-                <strong className="text-sky-900">B:</strong>{' '}
-                {comparison.regionB.name}
-              </span>
-            </div>
           </section>
 
-          {/* Grouped Horizontal Bar Chart */}
+          {/* Grouped Bar Chart */}
           <section
             id="compare-class-chart"
             aria-labelledby="compare-chart-heading"
-            className="rounded-lg border border-slate-200 bg-white p-3.5"
+            className="rounded-lg border border-slate-200 bg-white p-4 space-y-3"
           >
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <div>
-                <h3
-                  id="compare-chart-heading"
-                  className="text-xs font-semibold text-slate-900"
-                >
-                  Perbandingan per Kelas Lahan
-                </h3>
-                <p className="text-[10px] text-slate-500">
-                  {chartMetric === 'area_pct'
-                    ? 'Proporsi luas kelas (%)'
-                    : 'Total stok karbon AGBC (tC)'}
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <h3
+                id="compare-chart-heading"
+                className="text-sm font-semibold text-slate-900"
+              >
+                Perbandingan Kelas
+              </h3>
 
               <div
                 role="group"
                 aria-label="Metrik grafik perbandingan"
-                className="inline-flex rounded-md bg-slate-100 p-0.5 text-[10px] font-medium shrink-0"
+                className="inline-flex rounded-md bg-slate-100 p-0.5 text-xs font-medium shrink-0"
               >
                 <button
                   id="compare-chart-area-btn"
                   type="button"
                   aria-pressed={chartMetric === 'area_pct'}
                   onClick={() => setChartMetric('area_pct')}
-                  className={`rounded px-2 py-0.5 transition-colors cursor-pointer ${
+                  className={`rounded px-2 py-1 transition-colors cursor-pointer ${
                     chartMetric === 'area_pct'
-                      ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                      ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -430,13 +405,13 @@ export function ComparePanel({
                   type="button"
                   aria-pressed={chartMetric === 'agbc_tc'}
                   onClick={() => setChartMetric('agbc_tc')}
-                  className={`rounded px-2 py-0.5 transition-colors cursor-pointer ${
+                  className={`rounded px-2 py-1 transition-colors cursor-pointer ${
                     chartMetric === 'agbc_tc'
-                      ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                      ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Stok Karbon
+                  Karbon
                 </button>
               </div>
             </div>
@@ -451,7 +426,7 @@ export function ComparePanel({
                 <BarChart
                   data={comparison.classes}
                   layout="vertical"
-                  margin={{ top: 2, right: 12, left: 4, bottom: 2 }}
+                  margin={{ top: 2, right: 12, left: 0, bottom: 2 }}
                   barGap={2}
                 >
                   <CartesianGrid
@@ -466,25 +441,21 @@ export function ComparePanel({
                         ? `${val}%`
                         : formatCompact(val)
                     }
-                    tick={{
-                      fontSize: 10,
-                      fill: '#64748B',
-                      fontFamily: 'var(--font-mono)',
-                    }}
-                    axisLine={{ stroke: '#CBD5E1' }}
+                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    axisLine={{ stroke: '#E2E8F0' }}
                     tickLine={false}
                   />
                   <YAxis
                     type="category"
                     dataKey="class_name"
-                    width={102}
+                    width={104}
                     tickFormatter={shortenClassLabel}
-                    tick={{ fontSize: 10, fill: '#334155' }}
+                    tick={{ fontSize: 11, fill: '#334155' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: '#F1F5F9' }}
+                    cursor={{ fill: '#F8FAFC' }}
                     content={
                       <CompareBarTooltip
                         metric={chartMetric}
@@ -515,29 +486,6 @@ export function ComparePanel({
                   />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-
-            <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-600 pt-2 border-t border-slate-100">
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <span
-                  className="w-2.5 h-2.5 rounded-xs shrink-0"
-                  style={{ backgroundColor: COMPARE_COLOR_A }}
-                />
-                <span className="truncate">
-                  {comparison.regionA.name} (
-                  {formatInteger(comparison.regionA.total_area_ha)} ha)
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <span
-                  className="w-2.5 h-2.5 rounded-xs shrink-0"
-                  style={{ backgroundColor: COMPARE_COLOR_B }}
-                />
-                <span className="truncate">
-                  {comparison.regionB.name} (
-                  {formatInteger(comparison.regionB.total_area_ha)} ha)
-                </span>
-              </span>
             </div>
           </section>
         </>
