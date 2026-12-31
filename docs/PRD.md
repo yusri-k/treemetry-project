@@ -3,7 +3,7 @@
 **Version:** 1.0 (MVP)  
 **Repository:** `treemetry-project`  
 **Owner:** Yusri Khoirurrizqi  
-**Status:** Tahap 0 — Perencanaan & Penguncian Data
+**Status:** Frontend MVP Live di Vercel dengan Mock Data Tervalidasi — Menuju Fase 1 Pipeline Data Asli
 
 ---
 
@@ -20,31 +20,38 @@
 ## 2. Ruang Lingkup (Scope)
 
 ### In-Scope (v1.0 MVP)
-* **Wilayah Studi:** Provinsi Kalimantan Tengah (agregasi tingkat Provinsi dan Kabupaten/Kota; tingkat Kecamatan `[TBD — dikonfirmasi di Tahap 1]`).
+* **Wilayah Studi:** Provinsi Kalimantan Tengah — terkunci pada agregasi tingkat **Provinsi + 14 Kabupaten/Kota** untuk data asli Fase 1 (saat fase *UI-first* menggunakan 7 kabupaten/kota *mock* representatif; tingkat Kecamatan ditunda ke v1.1).
 * **Layer Peta:**
-  1. Tutupan / Penggunaan Lahan (**MapBiomas Indonesia**).
-  2. Densitas Stok Karbon Atas Permukaan / AGBC (**ESA CCI Biomass**).
-  3. Batas Administrasi (vektor interaktif).
-* **Analitik Inti:** Tabulasi silang *pre-computed* antara kelas tutupan lahan MapBiomas dan stok karbon (AGBC & CO2e) per unit administrasi.
-* **Antarmuka 1 Layar Penuh (3 Komponen):**
-  1. **Panel Kiri (Kontrol Layer & Legenda):** *Layer switcher*, *opacity slider* per layer raster, dan legenda interaktif untuk *highlight* kelas tutupan lahan tertentu.
-  2. **Peta & Query Wilayah (Tengah/Atas):** Klik poligon wilayah untuk memuat statistik instan, pencarian/filter kriteria, serta peringkat (*leaderboard*) wilayah berdasarkan total stok karbon, densitas karbon, atau luas hutan.
-  3. **Panel Kanan (Dashboard Statistik):** Kartu KPI (Luas Total `ha`, Total Stok Karbon `tC`, Ekuivalen CO2 `tCO2e`, Densitas Karbon Rata-rata `tC/ha`), grafik komposisi kelas lahan, grafik batang horizontal distribusi stok karbon per kelas lahan, dan tombol ekspor ringkasan ke **CSV**.
-* **Transparansi Metodologi:** Modal atau catatan ringkas di UI yang menjelaskan sumber data, tahun *epoch*, rumus konversi karbon, dan batasan AGBC.
+  1. Tutupan / Penggunaan Lahan (**MapBiomas Indonesia Collection 4**, 2022).
+  2. Densitas Stok Karbon Atas Permukaan / AGBC (**ESA CCI Biomass v6.0**, 2022).
+  3. Batas Administrasi (vektor interaktif + label sentroid).
+* **Analitik Inti:** Tabulasi silang *pre-computed* antara kelas tutupan lahan MapBiomas dan stok karbon (AGBC & CO₂e) per unit administrasi mengikuti kontrak terkunci [`pipelines/schemas/stats_schema.md`](../pipelines/schemas/stats_schema.md).
+* **Antarmuka 1 Layar Penuh (3 Komponen & Responsif Mobile/Tablet):**
+  1. **Panel Kiri (`Layer` & `Peringkat`):** *Layer switcher* dengan *opacity slider* (`0–100%`) per layer, *color ramp* AGBC, legenda interaktif untuk *highlight* proporsi kelas tutupan lahan di peta dan grafik, serta pencarian & peringkat (*leaderboard*) wilayah berdasarkan total stok karbon, densitas karbon, atau luas hutan dengan kamera `fitBounds`. Pada layar `< 1024px`, tampil sebagai *slide-over drawer*.
+  2. **Peta Interaktif (Tengah):** MapLibre GL JS v6 di atas basemap bebas API key **OpenFreeMap Positron**, *hover readout*, *highlight* poligon aktif (termasuk *dual-highlight* Wilayah A & B pada mode perbandingan), serta *URL permalink* (`region`, `class`, `layers`) dengan tombol **Salin Tautan**.
+  3. **Panel Kanan (3 Tab: `Ringkasan`, `Bandingkan`, `Simulasi`):**
+     * **Ringkasan:** 4 kartu KPI (Luas Wilayah `ha`, Stok Karbon `tC`, Ekuivalen CO₂ `tCO₂e`, Densitas `tC/ha`), grafik Donut komposisi kelas lahan, grafik batang horizontal distribusi stok karbon per kelas, dan ekspor ringkasan ke **CSV (UTF-8 BOM)**.
+     * **Bandingkan:** Perbandingan *side-by-side* 2 kabupaten/kota (matriks KPI & selisih `%`, grafik batang berkelompok `% Luas`/`Karbon`, fokus peta ke kedua wilayah, dan ekspor CSV perbandingan).
+     * **Simulasi:** Kalkulator *What-If* perubahan tutupan lahan berbasis model *first-order steady-state AGBC stock-difference* (`0–50%` konversi, deteksi potensi emisi vs. serapan/restorasi, dan grafik Baseline vs. Simulasi).
+     * Pada layar `< 1024px`, panel kanan beradaptasi menjadi *expandable bottom sheet*.
+* **Transparansi Metodologi:** Modal **Metodologi & Sumber Data** dan catatan kaki AGBC di UI, didampingi dokumentasi teknis di [`docs/methodology.md`](methodology.md) dan [`docs/architecture.md`](architecture.md).
 
 ### Out-of-Scope (Ditunda ke v1.1 / v2)
+* Agregasi tingkat Kecamatan (v1.1).
 * *Swipe* perbandingan peta antar 2 tahun berbeda (v1.1).
 * Gambar poligon AOI bebas di browser dengan komputasi raster *on-the-fly* (`geoblaze` / PostGIS) (v1.1).
-* Ekspansi seluruh Kalimantan atau seluruh Indonesia (v1.2).
+* Ekspansi seluruh Kalimantan atau seluruh Indonesia melalui `REGION_REGISTRY` (v1.2).
 * Layer stok karbon hasil pemodelan mandiri GEDI L4A + Sentinel-2 + SAR (v2).
 * Portal Kebakaran (NASA FIRMS + H3), Risiko Gambut, dan EUDR Compliance Checker (v2+).
 
 ---
 
-## 3. Data, Standar Satuan & Metodologi Awal
+## 3. Data, Standar Satuan & Metodologi
 
-* **Penyelarasan Waktu (*Temporal Alignment*):** Menggunakan tahun *overlap* terbaru yang tersedia pada MapBiomas Indonesia dan ESA CCI Biomass `[TBD — dikonfirmasi di Tahap 1]`.
-* **Penyelarasan Spasial:** Perhitungan tabulasi silang dilakukan pada grid yang diselaraskan (~100 m mengikuti resolusi asli ESA CCI Biomass) dengan perhitungan luas berbasis `pixelArea()`.
+Detail lengkap lihat [`docs/methodology.md`](methodology.md).
+
+* **Penyelarasan Waktu (*Temporal Alignment*):** Terkunci pada **tahun *epoch* 2022** (*overlap* terbaru antara MapBiomas Indonesia Collection 4 dan ESA CCI Biomass v6.0).
+* **Penyelarasan Spasial:** Perhitungan tabulasi silang dilakukan pada grid yang diselaraskan (~100 m mengikuti resolusi asli ESA CCI Biomass) dengan perhitungan luas geodesik berbasis `ee.Image.pixelArea()`.
 * **Rumus Konversi Karbon (IPCC, 2006):**
   * `AGBC (tC/ha) = AGB (t/ha) * 0.47`
   * `CO2e (tCO2e/ha) = AGBC (tC/ha) * (44 / 12)`
@@ -54,29 +61,31 @@
 
 ## 4. Perilaku UI & Edge Cases
 
-* **Kondisi Default (*Initial State*):** Saat aplikasi pertama dibuka dan belum ada kabupaten yang diklik, dashboard kanan menampilkan agregasi total seluruh Provinsi Kalimantan Tengah.
-* **Klik Wilayah & Reset:** Mengklik poligon kabupaten mengunci *highlight* batas wilayah tersebut dan memperbarui seluruh KPI serta grafik secara instan; tersedia tombol "Reset ke Provinsi" untuk kembali ke tampilan awal.
-* **Ekspor CSV:** File CSV yang diunduh memuat rincian per kelas tutupan lahan (nama kelas, luas `ha`, persentase luas, total `tC`, total `tCO2e`, rata-rata `tC/ha`) sesuai wilayah yang sedang aktif dipilih beserta metadata sumber dan tahun data.
-* **Responsivitas & Performa:** Raster dilayani sebagai Cloud-Optimized GeoTIFF (COG) dan statistik wilayah dari file JSON ringan agar tetap lancar tanpa backend server berbayar.
+* **Kondisi Default (*Initial State*):** Saat aplikasi pertama dibuka tanpa parameter URL `region`, dashboard kanan menampilkan agregasi total seluruh Provinsi Kalimantan Tengah. Jika parameter URL `region`/`class`/`layers` valid tersedia, tampilan langsung terhidrasi dan kamera memfokuskan poligon wilayah terkait.
+* **Klik Wilayah & Reset:** Mengklik poligon kabupaten mengunci *highlight* batas wilayah tersebut dan memperbarui seluruh KPI, grafik, serta cakupan simulator secara instan; tersedia tombol reset untuk kembali ke agregasi provinsi.
+* **Ekspor CSV:** File CSV (UTF-8 BOM) memuat blok metadata berawalan `#` (sumber data, tahun *epoch*, faktor konversi, dan batasan AGBC), rincian per kelas tutupan lahan, serta baris `TOTAL` yang cocok dengan KPI.
+* **Responsivitas & Performa:** Statistik wilayah dimuat dari file JSON ringan dan raster produksi akan dilayani sebagai Cloud-Optimized GeoTIFF (COG) agar tetap cepat tanpa backend server berbayar.
 
 ---
 
 ## 5. Arsitektur & Tech Stack
 
-* **Pengolahan Data & Statistik Zonal:** Google Earth Engine (GEE) + Python (Google Colab).
-* **Format & Penyimpanan Aset:** COG (`.tif`), GeoJSON / PMTiles (batas administrasi), dan JSON (*pre-computed cross-tabulation*), disimpan di Cloudflare R2 atau GitHub Releases.
-* **Frontend WebGIS:** Vite + React + TypeScript + MapLibre GL JS + Tailwind CSS + Recharts / Apache ECharts.
-* **Workflow & Deployment:** GitHub sebagai *single source of truth*, Antigravity Remote Agent untuk pengembangan frontend, GitHub Actions untuk CI *build/type-check*, dan hosting di Vercel atau Cloudflare Pages.
+Detail lengkap lihat [`docs/architecture.md`](architecture.md).
+
+* **Pengolahan Data & Statistik Zonal (Fase 1):** Google Earth Engine (GEE) + Python (Google Colab).
+* **Format & Penyimpanan Aset:** COG (`.tif`), GeoJSON teroptimasi (`< 500 KB`), dan JSON (*pre-computed cross-tabulation*), disimpan di Cloudflare R2 (atau GitHub Releases + Worker proxy) dan `web/public/data/`.
+* **Frontend WebGIS:** Vite 8 + React 19 + TypeScript 7 + MapLibre GL JS v6 + Tailwind CSS v4 + Recharts v3 + `lucide-react`.
+* **Pengujian & CI/CD:** GitHub sebagai *single source of truth*, Antigravity Remote Agent untuk pengembangan, GitHub Actions ([`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml)) untuk *type-check* (`tsc -b --noEmit`), *lint* (`oxlint`), 22 *unit & data contract tests* (`vitest`), dan *build*, serta hosting di Vercel.
 
 ---
 
 ## 6. Definition of Done (DoD) — v1.0 MVP
 
 Versi 1 dinyatakan selesai jika seluruh kriteria berikut terpenuhi:
-- [ ] Pipeline GEE & Colab terdokumentasi di folder `pipelines/` dan dapat direproduksi.
-- [ ] Seluruh angka KPI dan tabulasi silang di UI cocok dengan output validasi pipeline (selisih pembulatan dapat ditoleransi).
-- [ ] Layer MapBiomas, ESA CCI AGBC, dan batas administrasi tampil mulus dengan *opacity slider* dan legenda interaktif.
-- [ ] Interaksi klik wilayah, peringkat (*leaderboard*), dan ekspor CSV berjalan tanpa error di konsol browser.
-- [ ] Catatan metodologi dan batasan AGBC tampil jelas di UI dan `docs/methodology.md`.
-- [ ] *Build* dan *type-check* frontend lolos otomatis di GitHub Actions.
-- [ ] Aplikasi *live* di URL publik (Vercel / Cloudflare Pages) dan tercantum di `README.md` beserta tangkapan layar.
+- [ ] Pipeline GEE & Colab untuk data asli Kalimantan Tengah (14 Kabupaten/Kota, *epoch* 2022) terimplementasi di folder `pipelines/` dan dapat direproduksi.
+- [ ] Seluruh angka KPI dan tabulasi silang di UI cocok dengan output validasi pipeline data asli (selisih pembulatan dapat ditoleransi).
+- [ ] Layer COG MapBiomas 2022 dan ESA CCI AGBC 2022 terintegrasi penuh di MapLibre bersama batas administrasi 14 Kabupaten/Kota (saat ini berjalan mulus dengan poligon tematik *mock*, *opacity slider*, dan legenda interaktif).
+- [x] Interaksi klik wilayah, peringkat (*leaderboard*), perbandingan 2 wilayah, simulator *What-If*, *URL permalink*, responsivitas mobile, dan ekspor CSV berjalan tanpa error di konsol browser.
+- [x] Catatan metodologi dan batasan AGBC tampil jelas di UI dan terdokumentasi di [`docs/methodology.md`](methodology.md).
+- [x] *Type-check*, *lint*, *unit & schema contract tests* (`vitest`), dan *build* frontend lolos otomatis di GitHub Actions.
+- [ ] Aplikasi *live* di URL publik (Vercel) dengan data asli Fase 1 dan tangkapan layar tercantum di [`README.md`](../README.md) *(deployment frontend MVP dengan mock data sudah aktif; data asli & tangkapan layar menyusul di Fase 1)*.

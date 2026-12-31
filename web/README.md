@@ -1,32 +1,42 @@
-# React + TypeScript + Vite
+# Treemetry Web Frontend (`web/`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + MapLibre GL JS v6 + Recharts v3 frontend for the Treemetry WebGIS platform.
 
-Currently, two official plugins are available:
+For full project overview, methodology, and system architecture, see:
+- Root overview: [`README.md`](../README.md)
+- System architecture: [`docs/architecture.md`](../docs/architecture.md)
+- Carbon & MRV methodology: [`docs/methodology.md`](../docs/methodology.md)
+- Locked data contract: [`pipelines/schemas/stats_schema.md`](../pipelines/schemas/stats_schema.md)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Prerequisites
 
-## React Compiler
+- **Node.js 22+** and `npm`
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Install & Run
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Available Scripts (`package.json`)
+
+| Script | Command | Description |
+| --- | --- | --- |
+| `dev` | `vite` | Start local Vite dev server with HMR |
+| `build` | `tsc -b && vite build` | Run composite TypeScript check and build production bundle into `dist/` |
+| `lint` | `oxlint` | Lint source and test files with Oxlint |
+| `test` | `vitest run` | Run all Vitest unit and data schema contract tests once |
+| `test:watch` | `vitest` | Run Vitest in interactive watch mode |
+| `preview` | `vite preview` | Preview the built `dist/` bundle locally |
+
+## CI Verification Sequence
+
+Matches [`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml):
+
+```bash
+npx tsc -b --noEmit
+npm run lint
+npm run test
+npm run build
+```

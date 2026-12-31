@@ -1,14 +1,13 @@
 # Geospatial & Analytics Schemas
 
-**Status:** Placeholder (Stage 0 — Setup)
+**Status:** Locked (v1.0 MVP)
 
 ## Purpose
 
-This directory will define and lock the data contracts shared between the geospatial pipelines (`pipelines/gee/`, `pipelines/colab/`) and the upcoming `web/` frontend:
+This directory defines the canonical data contracts shared between the geospatial pipelines ([`pipelines/gee/`](../gee/README.md), [`pipelines/colab/`](../colab/README.md)) and the frontend WebGIS ([`web/`](../../web/README.md)).
 
-- Pre-computed land cover × carbon stock cross-tabulation JSON schema
-- Administrative unit metadata and boundary feature properties
-- MapBiomas land cover class palette and lookup definitions
-- Raster COG metadata and dataset epoch/provenance metadata
+- **[`stats_schema.md`](stats_schema.md):** Locked v1.0 schema for `TreemetryStatsDataset` (`metadata`, `province_summary`, `regions[]`, `classes[]`), IPCC (2006) mathematical invariants, and the GeoJSON `properties.id` 1:1 join contract.
+- **TypeScript Mirror:** [`web/src/types/treemetry.ts`](../../web/src/types/treemetry.ts) enforces the schema at compile time.
+- **Automated Verification:** [`web/src/__tests__/dataSchema.test.ts`](../../web/src/__tests__/dataSchema.test.ts) validates on-disk fixtures against every mathematical and join invariant in CI.
 
-These schemas will be finalized in Stages 1–2 before scaffolding the `web/` application. See [`docs/PRD.md`](../../docs/PRD.md) for v1.0 MVP requirements.
+See [`docs/methodology.md`](../../docs/methodology.md) and [`docs/architecture.md`](../../docs/architecture.md) for additional context.

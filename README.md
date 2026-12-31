@@ -42,14 +42,15 @@ Upload desktop/mobile screenshots to docs/assets/ and uncomment below:
 
 | Parameter | Specification |
 | --- | --- |
-| **Study Area (v1.0)** | Central Kalimantan Province (*Provinsi Kalimantan Tengah*) |
-| **Land Cover Dataset** | MapBiomas Indonesia |
-| **Biomass Dataset** | ESA CCI Biomass (Aboveground Biomass, AGB) |
-| **Spatial Harmonization** | Target `~100 m` aligned grid (matching ESA CCI native resolution) with `pixelArea()` area accounting |
+| **Study Area (v1.0)** | Central Kalimantan Province (*Provinsi Kalimantan Tengah* — 14 Kabupaten/Kota target; 7 mock regencies active) |
+| **Locked Epoch** | **2022** (latest overlap between land cover and biomass products) |
+| **Land Cover Dataset** | MapBiomas Indonesia Collection 4 (`30 m`, `classification_2022`) |
+| **Biomass Dataset** | ESA CCI Above-Ground Biomass v6.0 (`100 m`, `agb` in `Mg/ha`) |
+| **Spatial Harmonization** | Aligned `~100 m` grid (matching ESA CCI native resolution) with geodesic `ee.Image.pixelArea()` accounting |
 | **Carbon Conversion (IPCC, 2006)** | `AGBC (tC/ha) = AGB (t/ha) × 0.47` |
 | **CO₂ Equivalent Conversion** | `CO₂e (tCO₂e/ha) = AGBC (tC/ha) × (44 / 12)` (`3.6667`) |
 
-> **MRV Scope Disclaimer:** All carbon figures represent **Aboveground Biomass Carbon (AGBC)** from vegetation biomass only. Values do **not** include belowground biomass or **peat soil organic carbon** (nor peat drainage/subsidence emissions in the What-If simulator).
+> **MRV Scope Disclaimer:** All carbon figures represent **Aboveground Biomass Carbon (AGBC)** from vegetation biomass only. Values do **not** include belowground biomass or **peat soil organic carbon** (nor peat drainage/subsidence emissions in the What-If simulator). See [`docs/methodology.md`](docs/methodology.md) for full details.
 
 ---
 
@@ -57,13 +58,21 @@ Upload desktop/mobile screenshots to docs/assets/ and uncomment below:
 
 | Layer | Technology & Role |
 | --- | --- |
-| **Frontend WebGIS** | React 19, TypeScript 7, Vite 8, Tailwind CSS v4, MapLibre GL JS v6, Recharts v3, `lucide-react` (`web/`) |
+| **Frontend WebGIS** | React 19, TypeScript 7, Vite 8, Tailwind CSS v4, MapLibre GL JS v6, Recharts v3, `lucide-react` ([`web/`](web/README.md)) |
 | **Data Contract** | Locked JSON & RFC 7946 GeoJSON schema ([`pipelines/schemas/stats_schema.md`](pipelines/schemas/stats_schema.md)) mirrored in [`web/src/types/treemetry.ts`](web/src/types/treemetry.ts) |
-| **Quality & CI** | Strict `tsc -b --noEmit`, `oxlint`, Vitest unit + schema contract tests, and GitHub Actions ([`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml)) |
-| **Geospatial Pipeline *(Phase 1)*** | Google Earth Engine ([`pipelines/gee/`](pipelines/gee/README.md)) + Python / Google Colab ([`pipelines/colab/`](pipelines/colab/README.md)) exporting COGs (`.tif`), GeoJSON/PMTiles, and pre-computed zonal JSON |
-| **Hosting** | Static frontend on Vercel / Cloudflare Pages; raster/vector assets on Cloudflare R2 or GitHub Releases |
+| **Quality & CI** | Strict `tsc -b --noEmit`, `oxlint`, Vitest unit + schema contract tests (`22 tests`), and GitHub Actions ([`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml)) |
+| **Geospatial Pipeline *(Phase 1)*** | Google Earth Engine ([`pipelines/gee/`](pipelines/gee/README.md)) + Python / Google Colab ([`pipelines/colab/`](pipelines/colab/README.md)) exporting COGs (`.tif`), simplified GeoJSON (`< 500 KB`), and pre-computed zonal JSON |
+| **Hosting** | Static frontend on Vercel; raster/vector assets on Cloudflare R2 or GitHub Releases (+ Worker proxy) |
 
-Product requirements and Definition of Done are documented in [`docs/PRD.md`](docs/PRD.md).
+---
+
+## Documentation & References
+
+- **Product Requirements (PRD):** [`docs/PRD.md`](docs/PRD.md)
+- **MRV Methodology & Formulas:** [`docs/methodology.md`](docs/methodology.md)
+- **System Architecture & COG Hosting:** [`docs/architecture.md`](docs/architecture.md)
+- **Locked Data Contract:** [`pipelines/schemas/stats_schema.md`](pipelines/schemas/stats_schema.md)
+- **Package & Pipeline Guides:** [`web/README.md`](web/README.md) · [`pipelines/gee/README.md`](pipelines/gee/README.md) · [`pipelines/colab/README.md`](pipelines/colab/README.md) · [`pipelines/schemas/README.md`](pipelines/schemas/README.md)
 
 ---
 
