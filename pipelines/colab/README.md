@@ -1,22 +1,26 @@
 # Python / Google Colab Pipeline
 
-**Status:** Phase 1 Specification Locked (ready for notebook implementation)
+**Status:** Phase 1 Notebook & Validator Ready — ready to run on GEE exports
 
-## Purpose
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yusri-k/treemetry-project/blob/main/pipelines/colab/kalteng_2022_pipeline.ipynb)
 
-This directory will hold reproducible Google Colab / Python notebooks that transform raw Google Earth Engine exports from [`pipelines/gee/`](../gee/README.md) into web-ready static assets matching [`pipelines/schemas/stats_schema.md`](../schemas/stats_schema.md).
+## Files
 
-## Planned Processing Steps
+- [`kalteng_2022_pipeline.ipynb`](kalteng_2022_pipeline.ipynb) — End-to-end Google Colab notebook (Drive mount → `kalteng_stats.json` assembly → `< 500 KB` GeoJSON simplification → strict 5-invariant validation → `rio-cogeo` COG build & validation).
+- [`treemetry_pipeline.py`](treemetry_pipeline.py) — Reusable Python post-processing, MapBiomas Indonesia Collection 4 class mapping, GeoJSON normalization/simplification, and schema contract validator.
+- [`test_treemetry_pipeline.py`](test_treemetry_pipeline.py) — Unit tests verifying 14-regency rollup math, Vitest-equivalent rounding tolerances, mock fixture parity, and notebook syntax.
 
-1. **COG Packaging (`rio-cogeo` / GDAL):**
-   - Convert clipped MapBiomas 2022 and ESA CCI AGBC 2022 GeoTIFFs into Cloud-Optimized GeoTIFFs (COGs) with internal tiling (`256×256` or `512×512`), `DEFLATE`/`LZW` compression, proper `nodata` handling, and multi-level internal overviews (`nearest` resampling for categorical land cover, `average` for continuous AGBC).
-   - Validate each COG with `rio cogeo validate`.
-2. **Administrative GeoJSON Optimization (`geopandas` / `shapely`):**
-   - Normalize `properties` to `{ id, name, level: "kabupaten" }` with stable top-level numeric `feature.id`.
-   - Simplify polygon geometries topologically (keeping shared borders clean) so the output `FeatureCollection` stays **under 500 KB** in RFC 7946 WGS 84 (`EPSG:4326`).
-3. **Cross-Tabulation Assembly & Invariant Verification:**
-   - Assemble `kalteng_stats.json` with `metadata` (`is_mock: false`, `epoch_year: 2022`, `carbon_fraction: 0.47`, `co2e_factor: 3.6667`, mandatory `mrv_caveat`), `province_summary`, and all **14 Kabupaten/Kota** entries in `regions[]`.
-   - Run automated assertions for all 5 schema invariants (per-class `CO2e ≈ AGBC * 44 / 12`, `area_pct` sums to `100%`, exact class-to-region and region-to-province rollups, and 1:1 `properties.id` join with `kalteng_admin.geojson`).
+## Processing Steps (Automated in Notebook)
+
+1. **Cross-Tabulation Assembly (`treemetry_pipeline.py`):**
+   - Reads `kalteng_crosstab_2022_raw.csv`, excludes nodata/cloud codes (`0`, `27`), maps official MapBiomas Indonesia Collection 4 classes, rounds `area_ha` to integer hectares and `co2e_tco2e` to 3 d.p., reconciles `area_pct` to exact `100.00%`, and builds `kalteng_stats.json` (`is_mock: false`).
+2. **Administrative GeoJSON Optimization (`geopandas` / `topojson`):**
+   - Normalizes `properties` to `{ id, name, level: "kabupaten" }` with stable 1-indexed numeric `feature.id`, rounds WGS 84 coordinates to 5 d.p., and simplifies polygon topology until the output `kalteng_admin.geojson` fits **under 500 KB**.
+3. **Strict Data-Contract Validation:**
+   - Runs `validate_dataset_contract()` enforcing all 5 mathematical invariants from [`pipelines/schemas/stats_schema.md`](../schemas/stats_schema.md) plus 1:1 `properties.id` join integrity with `kalteng_admin.geojson`.
+4. **COG Packaging & Validation (`rio-cogeo` / GDAL):**
+   - Automatically mosaics multi-tile GEE GeoTIFFs (`gdalbuildvrt` with `rasterio.merge` fallback) and builds web-optimized `EPSG:3857` COGs (`256×256` internal tiling, `DEFLATE` compression, `nearest` resampling/overviews for categorical MapBiomas, `bilinear`/`average` for continuous AGBC).
+   - Validates each COG with `rio cogeo validate`.
 
 ## Target Phase 1 Output Artifacts
 
@@ -26,5 +30,11 @@ This directory will hold reproducible Google Colab / Python notebooks that trans
 | 2 | `kalteng_admin.geojson` | `web/public/data/` (or CDN) | Simplified (`< 500 KB`) 14 Kabupaten/Kota boundary polygons |
 | 3 | `kalteng_mapbiomas_2022_cog.tif` | Cloudflare R2 / GitHub Releases (+ Worker proxy) | Cloud-Optimized GeoTIFF for MapBiomas Indonesia Collection 4 (2022) |
 | 4 | `kalteng_agbc_2022_cog.tif` | Cloudflare R2 / GitHub Releases (+ Worker proxy) | Cloud-Optimized GeoTIFF for ESA CCI Biomass v6.0 AGBC (2022, `tC/ha`) |
+
+## Local Verification
+
+```bash
+python3 -m unittest discover -s pipelines/colab -p "test_*.py" -v
+```
 
 See [`docs/architecture.md`](../../docs/architecture.md) for HTTP Range Request / CORS hosting requirements and [`docs/methodology.md`](../../docs/methodology.md) for carbon accounting formulas.
