@@ -1,0 +1,36 @@
+name: Pipeline CI
+
+on:
+  push:
+    paths:
+      - 'pipelines/**'
+      - '.github/workflows/pipeline-ci.yml'
+  pull_request:
+    paths:
+      - 'pipelines/**'
+      - '.github/workflows/pipeline-ci.yml'
+
+jobs:
+  validate-pipeline:
+    name: Validate GEE & Colab Pipeline Scripts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check GEE JavaScript syntax
+        run: node --check pipelines/gee/kalteng_2022_export.js
+
+      - name: Run Python pipeline & schema contract unit tests
+        run: python3 -m unittest discover -s pipelines/colab -p "test_*.py" -v
