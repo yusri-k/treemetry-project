@@ -1,6 +1,9 @@
 import type { LandCoverClassStats, RegionStats } from '../types/treemetry'
 import { getNaturalForestAreaHa } from './geospatial'
 
+export const COMPARE_COLOR_A = '#065F46'
+export const COMPARE_COLOR_B = '#0369A1'
+
 export interface MetricDelta {
   valueA: number
   valueB: number

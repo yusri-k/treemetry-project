@@ -11,6 +11,8 @@ import {
 } from 'recharts'
 import type { RegionStats, StatsMetadata } from '../types/treemetry'
 import {
+  COMPARE_COLOR_A,
+  COMPARE_COLOR_B,
   compareRegions,
   type ClassComparisonRow,
   type MetricDelta,
@@ -18,8 +20,7 @@ import {
 import { downloadComparisonCsv } from '../utils/csvExport'
 import { formatCompact, formatDecimal } from '../utils/format'
 
-export const COMPARE_COLOR_A = '#065F46'
-export const COMPARE_COLOR_B = '#0369A1'
+export { COMPARE_COLOR_A, COMPARE_COLOR_B }
 
 type CompareChartMetric = 'area_pct' | 'agbc_tc'
 

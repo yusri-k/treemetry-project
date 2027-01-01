@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  addProtocol,
   Map as MapLibreMap,
   NavigationControl,
   ScaleControl,
@@ -21,6 +22,13 @@ import type {
   RegionConfig,
   RegionStats,
 } from '../types/treemetry'
+import {
+  buildCogTileTemplate,
+  COG_TILE_SIZE,
+  ensureCogProtocolRegistered,
+  updateCogLandCoverPalette,
+} from '../utils/cogLayer'
+import { COMPARE_COLOR_A, COMPARE_COLOR_B } from '../utils/comparison'
 import { formatDecimal, formatInteger } from '../utils/format'
 import {
   AGBC_COLOR_RAMP,
@@ -30,16 +38,19 @@ import {
   getDominantClass,
   mixHexWithWhite,
 } from '../utils/geospatial'
-import { COMPARE_COLOR_A, COMPARE_COLOR_B } from './ComparePanel'
 
 setWorkerUrl(maplibreWorkerUrl)
 
 const ADMIN_SOURCE_ID = 'treemetry-admin-boundaries'
 const ADMIN_LABELS_SOURCE_ID = 'treemetry-admin-labels'
+const LANDCOVER_COG_SOURCE_ID = 'treemetry-landcover-cog-source'
+const AGBC_COG_SOURCE_ID = 'treemetry-agbc-cog-source'
 
 const INTERACTION_FILL_LAYER_ID = 'treemetry-interaction-fill'
 const LANDCOVER_FILL_LAYER_ID = 'treemetry-landcover-fill'
+const LANDCOVER_COG_LAYER_ID = 'treemetry-landcover-cog'
 const AGBC_FILL_LAYER_ID = 'treemetry-agbc-fill'
+const AGBC_COG_LAYER_ID = 'treemetry-agbc-cog'
 const CLASS_FOCUS_FILL_LAYER_ID = 'treemetry-class-focus-fill'
 const HOVER_FILL_LAYER_ID = 'treemetry-hover-fill'
 const COMPARE_B_FILL_LAYER_ID = 'treemetry-admin-compare-b-fill'
@@ -60,6 +71,7 @@ interface MapCanvasProps {
   regionConfig: RegionConfig
   adminGeoJson: AdminBoundaryFeatureCollection | null
   regionsById: ReadonlyMap<string, RegionStats>
+  landCoverClasses: LandCoverClassStats[]
   selectedRegionId: string | null
   compareRegionAId: string | null
   compareRegionBId: string | null
@@ -127,6 +139,7 @@ export function MapCanvas({
   regionConfig,
   adminGeoJson,
   regionsById,
+  landCoverClasses,
   selectedRegionId,
   compareRegionAId,
   compareRegionBId,
@@ -155,12 +168,21 @@ export function MapCanvas({
   const [isMapLoaded, setIsMapLoaded] = useState(false)
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null)
 
+  const landCoverCogUrl = regionConfig.dataPaths.landCoverCog
+  const agbcCogUrl = regionConfig.dataPaths.agbcCog
+
   useEffect(() => {
     onSelectRegionRef.current = onSelectRegion
     layerStateRef.current = layerState
     agbcRangeRef.current = agbcRange
     isMobileViewportRef.current = isMobileViewport
   }, [onSelectRegion, layerState, agbcRange, isMobileViewport])
+
+  useEffect(() => {
+    if (landCoverClasses.length > 0) {
+      updateCogLandCoverPalette(landCoverClasses)
+    }
+  }, [landCoverClasses])
 
   const enrichedGeoJson = useMemo(() => {
     if (!adminGeoJson) return null
@@ -181,6 +203,10 @@ export function MapCanvas({
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
+
+    if (landCoverCogUrl || agbcCogUrl) {
+      ensureCogProtocolRegistered(addProtocol)
+    }
 
     const map = new MapLibreMap({
       container,
@@ -236,9 +262,15 @@ export function MapCanvas({
       map.remove()
       mapRef.current = null
     }
-  }, [regionConfig.id, regionConfig.center, regionConfig.zoom])
+  }, [
+    regionConfig.id,
+    regionConfig.center,
+    regionConfig.zoom,
+    landCoverCogUrl,
+    agbcCogUrl,
+  ])
 
-  // Attach GeoJSON sources, thematic + vector layers, and pointer handlers
+  // Attach GeoJSON sources, optional COG raster sources, thematic layers, and pointer handlers
   useEffect(() => {
     const map = mapRef.current
     if (!map || !isMapLoaded || !enrichedGeoJson || !labelPointsGeoJson) return
@@ -275,6 +307,12 @@ export function MapCanvas({
 
     const initialLayers = layerStateRef.current
     const initialAgbc = agbcRangeRef.current
+    const regionBoundsFlat: [number, number, number, number] = [
+      regionConfig.bounds[0][0],
+      regionConfig.bounds[0][1],
+      regionConfig.bounds[1][0],
+      regionConfig.bounds[1][1],
+    ]
 
     // Transparent hit-target layer so polygon click/hover remains active regardless of thematic toggles
     map.addLayer({
@@ -287,15 +325,38 @@ export function MapCanvas({
       },
     })
 
-    // COG SWAP-IN POINT (MapBiomas Indonesia Land Cover):
-    // Replace this data-driven polygon fill layer with a Cloud-Optimized GeoTIFF (COG)
-    // raster source/layer once validated GEE/Colab raster tiles are hosted on R2 / GitHub Releases.
+    // 1. Tutupan Lahan (MapBiomas): real COG raster when configured, polygon dominant-class fill fallback otherwise
+    if (landCoverCogUrl) {
+      map.addSource(LANDCOVER_COG_SOURCE_ID, {
+        type: 'raster',
+        tiles: [buildCogTileTemplate('landcover', landCoverCogUrl)],
+        tileSize: COG_TILE_SIZE,
+        bounds: regionBoundsFlat,
+      })
+
+      map.addLayer({
+        id: LANDCOVER_COG_LAYER_ID,
+        type: 'raster',
+        source: LANDCOVER_COG_SOURCE_ID,
+        layout: {
+          visibility: initialLayers.landCover.visible ? 'visible' : 'none',
+        },
+        paint: {
+          'raster-opacity': initialLayers.landCover.opacity * 0.88,
+          'raster-resampling': 'nearest',
+        },
+      })
+    }
+
     map.addLayer({
       id: LANDCOVER_FILL_LAYER_ID,
       type: 'fill',
       source: ADMIN_SOURCE_ID,
       layout: {
-        visibility: initialLayers.landCover.visible ? 'visible' : 'none',
+        visibility:
+          !landCoverCogUrl && initialLayers.landCover.visible
+            ? 'visible'
+            : 'none',
       },
       paint: {
         'fill-color': ['coalesce', ['get', 'dominant_class_color'], '#94A3B8'],
@@ -303,15 +364,41 @@ export function MapCanvas({
       },
     })
 
-    // COG SWAP-IN POINT (ESA CCI Biomass AGBC tC/ha):
-    // Replace this mock sequential choropleth with an ESA CCI AGBC Cloud-Optimized GeoTIFF (COG)
-    // raster layer once pipeline outputs are published.
+    // 2. Densitas Karbon (ESA CCI AGBC tC/ha): real COG raster when configured, polygon choropleth fallback otherwise
+    if (agbcCogUrl) {
+      map.addSource(AGBC_COG_SOURCE_ID, {
+        type: 'raster',
+        tiles: [
+          buildCogTileTemplate('agbc', agbcCogUrl, {
+            agbcMin: 0,
+            agbcMax: 180,
+          }),
+        ],
+        tileSize: COG_TILE_SIZE,
+        bounds: regionBoundsFlat,
+      })
+
+      map.addLayer({
+        id: AGBC_COG_LAYER_ID,
+        type: 'raster',
+        source: AGBC_COG_SOURCE_ID,
+        layout: {
+          visibility: initialLayers.agbc.visible ? 'visible' : 'none',
+        },
+        paint: {
+          'raster-opacity': initialLayers.agbc.opacity * 0.88,
+          'raster-resampling': 'linear',
+        },
+      })
+    }
+
     map.addLayer({
       id: AGBC_FILL_LAYER_ID,
       type: 'fill',
       source: ADMIN_SOURCE_ID,
       layout: {
-        visibility: initialLayers.agbc.visible ? 'visible' : 'none',
+        visibility:
+          !agbcCogUrl && initialLayers.agbc.visible ? 'visible' : 'none',
       },
       paint: {
         'fill-color': buildAgbcColorExpression(initialAgbc.min, initialAgbc.max),
@@ -532,7 +619,14 @@ export function MapCanvas({
       map.off('click', INTERACTION_FILL_LAYER_ID, handlePolygonClick)
       map.off('click', handleMapClick)
     }
-  }, [isMapLoaded, enrichedGeoJson, labelPointsGeoJson])
+  }, [
+    isMapLoaded,
+    enrichedGeoJson,
+    labelPointsGeoJson,
+    regionConfig.bounds,
+    landCoverCogUrl,
+    agbcCogUrl,
+  ])
 
   // Sync selected polygon (or Compare Region A) and Compare Region B feature states
   useEffect(() => {
@@ -586,35 +680,65 @@ export function MapCanvas({
     if (!map || !isMapLoaded || !map.getLayer(LANDCOVER_FILL_LAYER_ID)) return
 
     const isClassFiltered = highlightedClass !== null
+    const hasLandCoverCog = Boolean(map.getLayer(LANDCOVER_COG_LAYER_ID))
+    const hasAgbcCog = Boolean(map.getLayer(AGBC_COG_LAYER_ID))
 
-    // 1. Tutupan Lahan (MapBiomas)
-    map.setLayoutProperty(
-      LANDCOVER_FILL_LAYER_ID,
-      'visibility',
-      layerState.landCover.visible && !isClassFiltered ? 'visible' : 'none',
-    )
-    map.setPaintProperty(
-      LANDCOVER_FILL_LAYER_ID,
-      'fill-opacity',
-      layerState.landCover.opacity * 0.82,
-    )
+    // 1. Tutupan Lahan (MapBiomas COG raster or polygon fallback)
+    if (hasLandCoverCog) {
+      map.setLayoutProperty(
+        LANDCOVER_COG_LAYER_ID,
+        'visibility',
+        layerState.landCover.visible && !isClassFiltered ? 'visible' : 'none',
+      )
+      map.setPaintProperty(
+        LANDCOVER_COG_LAYER_ID,
+        'raster-opacity',
+        layerState.landCover.opacity * 0.88,
+      )
+      map.setLayoutProperty(LANDCOVER_FILL_LAYER_ID, 'visibility', 'none')
+    } else {
+      map.setLayoutProperty(
+        LANDCOVER_FILL_LAYER_ID,
+        'visibility',
+        layerState.landCover.visible && !isClassFiltered ? 'visible' : 'none',
+      )
+      map.setPaintProperty(
+        LANDCOVER_FILL_LAYER_ID,
+        'fill-opacity',
+        layerState.landCover.opacity * 0.82,
+      )
+    }
 
-    // 2. Densitas Karbon (AGBC)
-    map.setLayoutProperty(
-      AGBC_FILL_LAYER_ID,
-      'visibility',
-      layerState.agbc.visible && !isClassFiltered ? 'visible' : 'none',
-    )
-    map.setPaintProperty(
-      AGBC_FILL_LAYER_ID,
-      'fill-color',
-      buildAgbcColorExpression(agbcRange.min, agbcRange.max),
-    )
-    map.setPaintProperty(
-      AGBC_FILL_LAYER_ID,
-      'fill-opacity',
-      layerState.agbc.opacity * 0.82,
-    )
+    // 2. Densitas Karbon (ESA CCI AGBC COG raster or polygon fallback)
+    if (hasAgbcCog) {
+      map.setLayoutProperty(
+        AGBC_COG_LAYER_ID,
+        'visibility',
+        layerState.agbc.visible && !isClassFiltered ? 'visible' : 'none',
+      )
+      map.setPaintProperty(
+        AGBC_COG_LAYER_ID,
+        'raster-opacity',
+        layerState.agbc.opacity * 0.88,
+      )
+      map.setLayoutProperty(AGBC_FILL_LAYER_ID, 'visibility', 'none')
+    } else {
+      map.setLayoutProperty(
+        AGBC_FILL_LAYER_ID,
+        'visibility',
+        layerState.agbc.visible && !isClassFiltered ? 'visible' : 'none',
+      )
+      map.setPaintProperty(
+        AGBC_FILL_LAYER_ID,
+        'fill-color',
+        buildAgbcColorExpression(agbcRange.min, agbcRange.max),
+      )
+      map.setPaintProperty(
+        AGBC_FILL_LAYER_ID,
+        'fill-opacity',
+        layerState.agbc.opacity * 0.82,
+      )
+    }
 
     // 2b. Interactive Class-Share Intensity Overlay
     if (highlightedClass) {
