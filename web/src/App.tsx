@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Header } from './components/Header'
 import { LeftSidebar } from './components/LeftSidebar'
 import { MapCanvas, type CameraFocusRequest } from './components/MapCanvas'
-import { MethodologyModal } from './components/MethodologyModal'
 import { RightDashboard } from './components/RightDashboard'
+
+const MethodologyModal = lazy(() =>
+  import('./components/MethodologyModal').then((mod) => ({
+    default: mod.MethodologyModal,
+  })),
+)
 import { DEFAULT_REGION_ID, getRegionConfig } from './config/regions'
 import type {
   AdminBoundaryFeatureCollection,
@@ -414,6 +419,7 @@ export default function App() {
             regionConfig={regionConfig}
             adminGeoJson={adminGeoJson}
             regionsById={regionsById}
+            landCoverClasses={dataset?.province_summary.classes ?? []}
             selectedRegionId={selectedRegionId}
             compareRegionAId={
               dashboardTab === 'compare' ? effectiveCompareAId : null
@@ -479,11 +485,15 @@ export default function App() {
         </div>
       )}
 
-      <MethodologyModal
-        isOpen={isMethodologyOpen}
-        metadata={dataset?.metadata ?? null}
-        onClose={handleCloseMethodology}
-      />
+      {isMethodologyOpen && (
+        <Suspense fallback={null}>
+          <MethodologyModal
+            isOpen={isMethodologyOpen}
+            metadata={dataset?.metadata ?? null}
+            onClose={handleCloseMethodology}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

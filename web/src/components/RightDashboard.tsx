@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import {
   ChevronDown,
   ChevronUp,
   Download,
+  Loader2,
   RotateCcw,
   X,
 } from 'lucide-react'
@@ -25,8 +26,15 @@ import type {
   StatsMetadata,
 } from '../types/treemetry'
 import { formatCompact, formatDecimal, formatInteger } from '../utils/format'
-import { ComparePanel } from './ComparePanel'
-import { ScenarioSimulator } from './ScenarioSimulator'
+
+const ComparePanel = lazy(() =>
+  import('./ComparePanel').then((mod) => ({ default: mod.ComparePanel })),
+)
+const ScenarioSimulator = lazy(() =>
+  import('./ScenarioSimulator').then((mod) => ({
+    default: mod.ScenarioSimulator,
+  })),
+)
 
 interface RightDashboardProps {
   activeTab: DashboardTab
@@ -528,23 +536,41 @@ export function RightDashboard({
     activeTab === 'summary' ? (
       summaryBody
     ) : activeTab === 'compare' ? (
-      <ComparePanel
-        regions={regions}
-        regionAId={compareRegionAId}
-        regionBId={compareRegionBId}
-        metadata={metadata}
-        onChangeRegionA={onChangeCompareRegionA}
-        onChangeRegionB={onChangeCompareRegionB}
-        onSwapRegions={onSwapCompareRegions}
-        onFocusBothOnMap={onFocusCompareBoth}
-      />
+      <Suspense
+        fallback={
+          <div className="flex-1 flex items-center justify-center p-6 text-xs text-slate-500 gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+            <span>Memuat perbandingan…</span>
+          </div>
+        }
+      >
+        <ComparePanel
+          regions={regions}
+          regionAId={compareRegionAId}
+          regionBId={compareRegionBId}
+          metadata={metadata}
+          onChangeRegionA={onChangeCompareRegionA}
+          onChangeRegionB={onChangeCompareRegionB}
+          onSwapRegions={onSwapCompareRegions}
+          onFocusBothOnMap={onFocusCompareBoth}
+        />
+      </Suspense>
     ) : (
-      <ScenarioSimulator
-        activeStats={activeStats}
-        provinceSummary={provinceSummary}
-        isRegionSelected={isRegionSelected}
-        onResetToProvince={onResetToProvince}
-      />
+      <Suspense
+        fallback={
+          <div className="flex-1 flex items-center justify-center p-6 text-xs text-slate-500 gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+            <span>Memuat simulasi…</span>
+          </div>
+        }
+      >
+        <ScenarioSimulator
+          activeStats={activeStats}
+          provinceSummary={provinceSummary}
+          isRegionSelected={isRegionSelected}
+          onResetToProvince={onResetToProvince}
+        />
+      </Suspense>
     )
 
   const scopeFootnote = (
