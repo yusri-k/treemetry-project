@@ -41,6 +41,44 @@ export const DEFAULT_LANDCOVER_COLORS: Readonly<Record<number, string>> = {
   33: '#3B82A6',
 }
 
+export const DEFAULT_LANDCOVER_NAMES: Readonly<Record<number, string>> = {
+  3: 'Hutan Alam',
+  76: 'Hutan Rawa Gambut',
+  5: 'Mangrove',
+  13: 'Vegetasi Alami Non-Hutan',
+  35: 'Perkebunan Sawit',
+  9: 'Hutan Tanaman',
+  40: 'Sawah',
+  21: 'Pertanian Lainnya',
+  30: 'Area Pertambangan',
+  24: 'Permukiman',
+  25: 'Lahan Terbuka',
+  31: 'Tambak',
+  33: 'Badan Air',
+}
+
+export function resolveLandCoverClassMeta(
+  classId: number,
+  classes: readonly Pick<
+    LandCoverClassStats,
+    'class_id' | 'class_name' | 'color_hex'
+  >[],
+): { class_id: number; class_name: string; color_hex: string } {
+  const fromDataset = classes.find((cls) => cls.class_id === classId)
+  if (fromDataset) {
+    return {
+      class_id: fromDataset.class_id,
+      class_name: fromDataset.class_name,
+      color_hex: fromDataset.color_hex,
+    }
+  }
+  return {
+    class_id: classId,
+    class_name: DEFAULT_LANDCOVER_NAMES[classId] ?? `Kelas ${classId}`,
+    color_hex: DEFAULT_LANDCOVER_COLORS[classId] ?? '#64748B',
+  }
+}
+
 // 1x1 transparent PNG returned immediately for out-of-bounds or empty COG tiles
 const EMPTY_PNG_BYTES = new Uint8Array([
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
@@ -74,6 +112,44 @@ export function buildLandCoverColorLookup(
     map.set(cls.class_id, hexToRgb(cls.color_hex))
   }
   return map
+}
+
+const MAX_MERCATOR_LAT = 85.05112878
+
+/**
+ * Projects a WGS 84 `(lng, lat)` coordinate into Web Mercator (`EPSG:3857`) meters.
+ */
+export function lngLatToWebMercator(
+  lng: number,
+  lat: number,
+): [number, number] {
+  const clampedLat = Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat))
+  const x = (lng * WEB_MERCATOR_HALF_WORLD) / 180
+  const y =
+    Math.log(Math.tan(((90 + clampedLat) * Math.PI) / 360)) *
+    (WEB_MERCATOR_HALF_WORLD / Math.PI)
+  return [x, y]
+}
+
+export function pointInBbox(
+  x: number,
+  y: number,
+  bbox: readonly [number, number, number, number],
+): boolean {
+  return x >= bbox[0] && x <= bbox[2] && y >= bbox[1] && y <= bbox[3]
+}
+
+export function buildPointSampleWindow(
+  x: number,
+  y: number,
+  halfSpanMeters = 60,
+): [number, number, number, number] {
+  return [
+    x - halfSpanMeters,
+    y - halfSpanMeters,
+    x + halfSpanMeters,
+    y + halfSpanMeters,
+  ]
 }
 
 /**
@@ -391,3 +467,53 @@ export function ensureCogProtocolRegistered(
   registerFn(TREEMETRY_COG_PROTOCOL, cogProtocolHandler)
   isProtocolRegistered = true
 }
+
+/**
+ * Samples a single 1x1 pixel value from a Web Mercator COG at `(lng, lat)` via HTTP Range Requests.
+ * Returns `null` when out of bounds or when the pixel equals nodata (or cloud class 27 for landcover).
+ */
+export async function sampleCogPixelAtLngLat(
+  cogUrl: string,
+  lng: number,
+  lat: number,
+  options: {
+    mode: CogLayerMode
+    signal?: AbortSignal
+  },
+): Promise<number | null> {
+  const [mx, my] = lngLatToWebMercator(lng, lat)
+  const handle = await getCachedCogHandle(cogUrl)
+
+  if (!pointInBbox(mx, my, handle.bbox)) {
+    return null
+  }
+
+  const defaultNoData = options.mode === 'landcover' ? 0 : -9999
+  const nodata = handle.nodata ?? defaultNoData
+
+  const rasters = await handle.tiff.readRasters({
+    bbox: buildPointSampleWindow(mx, my, options.mode === 'landcover' ? 20 : 60),
+    width: 1,
+    height: 1,
+    samples: [0],
+    resampleMethod: 'nearest',
+    fillValue: nodata,
+    signal: options.signal,
+  })
+
+  const band0 = rasters[0] as ArrayLike<number> | undefined
+  if (!band0 || band0.length === 0) return null
+
+  const rawValue = band0[0]
+  if (!Number.isFinite(rawValue)) return null
+
+  if (options.mode === 'landcover') {
+    const code = Math.round(rawValue)
+    if (code === 0 || code === 27 || code === nodata) return null
+    return code
+  }
+
+  if (rawValue < 0 || Math.abs(rawValue - nodata) < 0.5) return null
+  return rawValue
+}
+

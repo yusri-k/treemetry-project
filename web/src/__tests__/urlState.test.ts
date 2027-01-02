@@ -21,29 +21,29 @@ const MOCK_DATASET: TreemetryStatsDataset = {
     id: 'kalteng-province',
     name: 'Provinsi Kalimantan Tengah',
     level: 'province',
-    total_area_ha: 1000,
-    total_agbc_tc: 100000,
-    total_co2e_tco2e: (100000 * 44) / 12,
-    mean_agbc_tc_ha: 100,
+    total_area_ha: 2000,
+    total_agbc_tc: 180000,
+    total_co2e_tco2e: (180000 * 44) / 12,
+    mean_agbc_tc_ha: 90,
     classes: [
       {
         class_id: 3,
         class_name: 'Hutan Alam',
         color_hex: '#14532D',
-        area_ha: 600,
+        area_ha: 1200,
         area_pct: 60,
-        agbc_tc: 84000,
-        co2e_tco2e: (84000 * 44) / 12,
-        mean_agbc_tc_ha: 140,
+        agbc_tc: 148000,
+        co2e_tco2e: (148000 * 44) / 12,
+        mean_agbc_tc_ha: 123.33,
       },
       {
         class_id: 35,
         class_name: 'Perkebunan Sawit',
         color_hex: '#C27D2C',
-        area_ha: 400,
+        area_ha: 800,
         area_pct: 40,
-        agbc_tc: 16000,
-        co2e_tco2e: (16000 * 44) / 12,
+        agbc_tc: 32000,
+        co2e_tco2e: (32000 * 44) / 12,
         mean_agbc_tc_ha: 40,
       },
     ],
@@ -57,6 +57,16 @@ const MOCK_DATASET: TreemetryStatsDataset = {
       total_agbc_tc: 100000,
       total_co2e_tco2e: (100000 * 44) / 12,
       mean_agbc_tc_ha: 100,
+      classes: [],
+    },
+    {
+      id: 'kt-kapuas',
+      name: 'Kab. Kapuas',
+      level: 'kabupaten',
+      total_area_ha: 1000,
+      total_agbc_tc: 80000,
+      total_co2e_tco2e: (80000 * 44) / 12,
+      mean_agbc_tc_ha: 80,
       classes: [],
     },
   ],
@@ -75,9 +85,9 @@ function makeLayerState(
 }
 
 describe('utils/urlState', () => {
-  it('parses valid region, class, and layers query parameters accurately', () => {
+  it('parses valid region, class, layers, tab, and compare pair parameters accurately', () => {
     const parsed = parseUrlState(
-      '?region=kt-murung-raya&class=3&layers=landcover,admin',
+      '?region=kt-murung-raya&class=3&layers=landcover,admin&tab=compare&cmpA=kt-murung-raya&cmpB=kt-kapuas',
     )
 
     expect(parsed).toEqual({
@@ -88,28 +98,31 @@ describe('utils/urlState', () => {
         agbc: false,
         adminBoundaries: true,
       },
+      tab: 'compare',
+      compareAId: 'kt-murung-raya',
+      compareBId: 'kt-kapuas',
     })
 
     const hydrated = hydrateUrlState(parsed, MOCK_DATASET)
-    expect(hydrated.regionId).toBe('kt-murung-raya')
-    expect(hydrated.classId).toBe(3)
-    expect(hydrated.layers).toEqual({
-      landCover: true,
-      agbc: false,
-      adminBoundaries: true,
+    expect(hydrated).toEqual({
+      regionId: 'kt-murung-raya',
+      classId: 3,
+      layers: {
+        landCover: true,
+        agbc: false,
+        adminBoundaries: true,
+      },
+      tab: 'compare',
+      compareAId: 'kt-murung-raya',
+      compareBId: 'kt-kapuas',
     })
   })
 
   it('omits default layers (agbc,admin) and serializes non-default or none states cleanly', () => {
-    // Default visibility -> omitted (null)
     expect(serializeLayersParam(makeLayerState(false, true, true))).toBeNull()
-
-    // All off -> 'none'
     expect(serializeLayersParam(makeLayerState(false, false, false))).toBe(
       'none',
     )
-
-    // Custom combination -> canonical order landcover,agbc,admin
     expect(serializeLayersParam(makeLayerState(true, false, true))).toBe(
       'landcover,admin',
     )
@@ -117,7 +130,6 @@ describe('utils/urlState', () => {
       'landcover,agbc,admin',
     )
 
-    // Round-trip 'none'
     const parsedNone = parseUrlState('?layers=none')
     expect(parsedNone.layers).toEqual({
       landCover: false,
@@ -126,21 +138,27 @@ describe('utils/urlState', () => {
     })
   })
 
-  it('gracefully ignores invalid, unknown, or malformed URL parameters', () => {
+  it('gracefully ignores invalid, unknown, duplicate, or malformed URL parameters', () => {
     const parsedMalformed = parseUrlState(
-      '?region=unknown-regency&class=abc&layers=invalid,foo',
+      '?region=unknown-regency&class=abc&layers=invalid,foo&tab=bogus&cmpA=kt-murung-raya&cmpB=kt-murung-raya',
     )
     expect(parsedMalformed.classId).toBeNull()
     expect(parsedMalformed.layers).toBeNull()
+    expect(parsedMalformed.tab).toBeNull()
 
     const hydratedMalformed = hydrateUrlState(parsedMalformed, MOCK_DATASET)
     expect(hydratedMalformed.regionId).toBeNull()
     expect(hydratedMalformed.classId).toBeNull()
     expect(hydratedMalformed.layers).toBeNull()
+    expect(hydratedMalformed.tab).toBe('summary')
+    expect(hydratedMalformed.compareAId).toBe('kt-murung-raya')
+    // Duplicate cmpB matching cmpA is rejected cleanly
+    expect(hydratedMalformed.compareBId).toBeNull()
 
-    // Numeric but non-existent class_id is rejected during hydration
-    const parsedUnknownClass = parseUrlState('?class=999')
+    const parsedUnknownClass = parseUrlState('?class=999&tab=simulate')
     expect(parsedUnknownClass.classId).toBe(999)
-    expect(hydrateUrlState(parsedUnknownClass, MOCK_DATASET).classId).toBeNull()
+    const hydratedUnknown = hydrateUrlState(parsedUnknownClass, MOCK_DATASET)
+    expect(hydratedUnknown.classId).toBeNull()
+    expect(hydratedUnknown.tab).toBe('simulate')
   })
 })

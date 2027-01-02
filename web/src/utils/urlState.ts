@@ -1,4 +1,8 @@
-import type { MapLayerState, TreemetryStatsDataset } from '../types/treemetry'
+import type {
+  DashboardTab,
+  MapLayerState,
+  TreemetryStatsDataset,
+} from '../types/treemetry'
 
 export type UrlLayerKey = 'landcover' | 'agbc' | 'admin'
 
@@ -12,18 +16,27 @@ export interface ParsedUrlState {
   regionId: string | null
   classId: number | null
   layers: LayerVisibilityState | null
+  tab: DashboardTab | null
+  compareAId: string | null
+  compareBId: string | null
 }
 
 export interface HydratedUrlState {
   regionId: string | null
   classId: number | null
   layers: LayerVisibilityState | null
+  tab: DashboardTab
+  compareAId: string | null
+  compareBId: string | null
 }
 
 export interface SyncableUrlState {
   selectedRegionId: string | null
   highlightedClassId: number | null
   layerState: MapLayerState
+  dashboardTab: DashboardTab
+  compareRegionAId: string | null
+  compareRegionBId: string | null
 }
 
 const DEFAULT_LAYER_VISIBILITY: LayerVisibilityState = {
@@ -33,6 +46,7 @@ const DEFAULT_LAYER_VISIBILITY: LayerVisibilityState = {
 }
 
 const VALID_LAYER_KEYS = new Set<UrlLayerKey>(['landcover', 'agbc', 'admin'])
+const VALID_TABS = new Set<DashboardTab>(['summary', 'compare', 'simulate'])
 
 export function parseUrlState(search: string): ParsedUrlState {
   const params = new URLSearchParams(search)
@@ -42,6 +56,17 @@ export function parseUrlState(search: string): ParsedUrlState {
 
   const rawClass = params.get('class')?.trim() ?? ''
   const classId = /^\d+$/.test(rawClass) ? Number.parseInt(rawClass, 10) : null
+
+  const rawTab = params.get('tab')?.trim().toLowerCase() ?? ''
+  const tab = VALID_TABS.has(rawTab as DashboardTab)
+    ? (rawTab as DashboardTab)
+    : null
+
+  const rawCmpA = params.get('cmpA')?.trim() ?? ''
+  const compareAId = rawCmpA.length > 0 ? rawCmpA : null
+
+  const rawCmpB = params.get('cmpB')?.trim() ?? ''
+  const compareBId = rawCmpB.length > 0 ? rawCmpB : null
 
   const rawLayers = params.get('layers')?.trim().toLowerCase() ?? ''
   let layers: LayerVisibilityState | null = null
@@ -70,16 +95,17 @@ export function parseUrlState(search: string): ParsedUrlState {
     }
   }
 
-  return { regionId, classId, layers }
+  return { regionId, classId, layers, tab, compareAId, compareBId }
 }
 
 export function hydrateUrlState(
   parsed: ParsedUrlState,
   dataset: TreemetryStatsDataset,
 ): HydratedUrlState {
+  const validRegionIds = new Set(dataset.regions.map((region) => region.id))
+
   const validRegionId =
-    parsed.regionId !== null &&
-    dataset.regions.some((region) => region.id === parsed.regionId)
+    parsed.regionId !== null && validRegionIds.has(parsed.regionId)
       ? parsed.regionId
       : null
 
@@ -91,10 +117,33 @@ export function hydrateUrlState(
       ? parsed.classId
       : null
 
+  const tab: DashboardTab = parsed.tab ?? 'summary'
+
+  let compareAId: string | null = null
+  let compareBId: string | null = null
+
+  if (
+    parsed.compareAId !== null &&
+    validRegionIds.has(parsed.compareAId)
+  ) {
+    compareAId = parsed.compareAId
+  }
+
+  if (
+    parsed.compareBId !== null &&
+    validRegionIds.has(parsed.compareBId) &&
+    parsed.compareBId !== compareAId
+  ) {
+    compareBId = parsed.compareBId
+  }
+
   return {
     regionId: validRegionId,
     classId: validClassId,
     layers: parsed.layers,
+    tab,
+    compareAId,
+    compareBId,
   }
 }
 
@@ -141,6 +190,25 @@ export function syncUrlState(state: SyncableUrlState): void {
     params.set('layers', layersValue)
   } else {
     params.delete('layers')
+  }
+
+  if (state.dashboardTab !== 'summary') {
+    params.set('tab', state.dashboardTab)
+  } else {
+    params.delete('tab')
+  }
+
+  if (
+    state.dashboardTab === 'compare' &&
+    state.compareRegionAId &&
+    state.compareRegionBId &&
+    state.compareRegionAId !== state.compareRegionBId
+  ) {
+    params.set('cmpA', state.compareRegionAId)
+    params.set('cmpB', state.compareRegionBId)
+  } else {
+    params.delete('cmpA')
+    params.delete('cmpB')
   }
 
   const queryString = params.toString()

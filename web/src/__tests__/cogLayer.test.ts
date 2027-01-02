@@ -4,10 +4,14 @@ import {
   bboxesOverlap,
   buildCogTileTemplate,
   buildLandCoverColorLookup,
+  buildPointSampleWindow,
   colorizeAgbcBuffer,
   colorizeLandCoverBuffer,
   hexToRgb,
+  lngLatToWebMercator,
   parseCogTileUrl,
+  pointInBbox,
+  resolveLandCoverClassMeta,
   tileToWebMercatorBbox,
   WEB_MERCATOR_HALF_WORLD,
 } from '../utils/cogLayer'
@@ -61,6 +65,23 @@ describe('COG tile protocol & Web Mercator math', () => {
     expect(bboxesOverlap([0, 0, 10, 10], [20, 20, 30, 30])).toBe(false)
   })
 
+  it('projects WGS 84 lng/lat into Web Mercator meters and builds centered sample windows', () => {
+    const [originX, originY] = lngLatToWebMercator(0, 0)
+    expect(originX).toBeCloseTo(0, 6)
+    expect(originY).toBeCloseTo(0, 6)
+
+    // Palangka Raya (~113.92E, -2.21S)
+    const [prX, prY] = lngLatToWebMercator(113.92, -2.21)
+    expect(prX).toBeGreaterThan(12_600_000)
+    expect(prY).toBeLessThan(-240_000)
+
+    const win = buildPointSampleWindow(prX, prY, 50)
+    expect(win[2] - win[0]).toBeCloseTo(100, 6)
+    expect(win[3] - win[1]).toBeCloseTo(100, 6)
+    expect(pointInBbox(prX, prY, win)).toBe(true)
+    expect(pointInBbox(prX + 100, prY, win)).toBe(false)
+  })
+
   it('round-trips landcover and agbc COG tile URLs and rejects malformed URLs', () => {
     const lcTemplate = buildCogTileTemplate(
       'landcover',
@@ -110,7 +131,28 @@ describe('COG tile protocol & Web Mercator math', () => {
   })
 })
 
-describe('COG pixel colorizers', () => {
+describe('COG pixel colorizers & class lookup', () => {
+  it('resolves class metadata from dataset first, then Collection 4 fallback, then generic label', () => {
+    const datasetClasses = [
+      { class_id: 3, class_name: 'Hutan Alam', color_hex: '#14532D' },
+    ]
+    expect(resolveLandCoverClassMeta(3, datasetClasses)).toEqual({
+      class_id: 3,
+      class_name: 'Hutan Alam',
+      color_hex: '#14532D',
+    })
+    expect(resolveLandCoverClassMeta(76, datasetClasses)).toEqual({
+      class_id: 76,
+      class_name: 'Hutan Rawa Gambut',
+      color_hex: '#1F6E5A',
+    })
+    expect(resolveLandCoverClassMeta(99, datasetClasses)).toEqual({
+      class_id: 99,
+      class_name: 'Kelas 99',
+      color_hex: '#64748B',
+    })
+  })
+
   it('colorizes MapBiomas classes, masks nodata/cloud, and dims non-highlighted pixels', () => {
     const palette = buildLandCoverColorLookup([
       { class_id: 3, color_hex: '#14532D' },
