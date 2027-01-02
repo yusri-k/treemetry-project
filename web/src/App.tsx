@@ -93,6 +93,13 @@ export default function App() {
         setAdminGeoJson(geoJson)
         setSelectedRegionId(hydrated.regionId)
         setHighlightedClassId(hydrated.classId)
+        setDashboardTab(hydrated.tab)
+        if (hydrated.compareAId) {
+          setCompareRegionAId(hydrated.compareAId)
+        }
+        if (hydrated.compareBId) {
+          setCompareRegionBId(hydrated.compareBId)
+        }
 
         if (hydrated.layers) {
           const hydratedLayers = hydrated.layers
@@ -106,7 +113,17 @@ export default function App() {
           }))
         }
 
-        if (hydrated.regionId) {
+        if (
+          hydrated.tab === 'compare' &&
+          hydrated.compareAId &&
+          hydrated.compareBId
+        ) {
+          const targetCompareIds = [hydrated.compareAId, hydrated.compareBId]
+          setCameraFocusRequest((prev) => ({
+            regionIds: targetCompareIds,
+            nonce: (prev?.nonce ?? 0) + 1,
+          }))
+        } else if (hydrated.regionId) {
           const targetRegionId = hydrated.regionId
           setCameraFocusRequest((prev) => ({
             regionIds: [targetRegionId],
@@ -133,16 +150,6 @@ export default function App() {
 
     return () => controller.abort()
   }, [regionConfig.dataPaths.stats, regionConfig.dataPaths.adminBoundaries])
-
-  // Keep browser URL in sync via replaceState once initial URL parameters are hydrated
-  useEffect(() => {
-    if (!isUrlHydrated) return
-    syncUrlState({
-      selectedRegionId,
-      highlightedClassId,
-      layerState,
-    })
-  }, [isUrlHydrated, selectedRegionId, highlightedClassId, layerState])
 
   const regionsById = useMemo(() => {
     const map = new Map<string, RegionStats>()
@@ -193,6 +200,27 @@ export default function App() {
     )
     return fallback?.id ?? null
   }, [compareRegionBId, regionsById, effectiveCompareAId, defaultComparePair, dataset])
+
+  // Keep browser URL in sync via replaceState once initial URL parameters are hydrated
+  useEffect(() => {
+    if (!isUrlHydrated) return
+    syncUrlState({
+      selectedRegionId,
+      highlightedClassId,
+      layerState,
+      dashboardTab,
+      compareRegionAId: effectiveCompareAId,
+      compareRegionBId: effectiveCompareBId,
+    })
+  }, [
+    isUrlHydrated,
+    selectedRegionId,
+    highlightedClassId,
+    layerState,
+    dashboardTab,
+    effectiveCompareAId,
+    effectiveCompareBId,
+  ])
 
   const agbcRange = useMemo(
     () => getAgbcMinMax(dataset?.regions ?? []),

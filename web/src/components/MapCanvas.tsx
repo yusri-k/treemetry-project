@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addProtocol,
   Map as MapLibreMap,
@@ -14,7 +14,7 @@ import type {
   MapLayerMouseEvent,
   MapMouseEvent,
 } from 'maplibre-gl'
-import { Layers, X } from 'lucide-react'
+import { Crosshair, Layers, Loader2, X } from 'lucide-react'
 import type {
   AdminBoundaryFeatureCollection,
   LandCoverClassStats,
@@ -26,6 +26,8 @@ import {
   buildCogTileTemplate,
   COG_TILE_SIZE,
   ensureCogProtocolRegistered,
+  resolveLandCoverClassMeta,
+  sampleCogPixelAtLngLat,
   updateCogLandCoverPalette,
 } from '../utils/cogLayer'
 import { COMPARE_COLOR_A, COMPARE_COLOR_B } from '../utils/comparison'
@@ -45,6 +47,7 @@ const ADMIN_SOURCE_ID = 'treemetry-admin-boundaries'
 const ADMIN_LABELS_SOURCE_ID = 'treemetry-admin-labels'
 const LANDCOVER_COG_SOURCE_ID = 'treemetry-landcover-cog-source'
 const AGBC_COG_SOURCE_ID = 'treemetry-agbc-cog-source'
+const INSPECT_POINT_SOURCE_ID = 'treemetry-inspect-point'
 
 const INTERACTION_FILL_LAYER_ID = 'treemetry-interaction-fill'
 const LANDCOVER_FILL_LAYER_ID = 'treemetry-landcover-fill'
@@ -58,9 +61,27 @@ const ADMIN_BORDER_LAYER_ID = 'treemetry-admin-border'
 const ADMIN_SELECTED_BORDER_LAYER_ID = 'treemetry-admin-selected-border'
 const COMPARE_B_BORDER_LAYER_ID = 'treemetry-admin-compare-b-border'
 const ADMIN_LABEL_LAYER_ID = 'treemetry-admin-label'
+const INSPECT_POINT_LAYER_ID = 'treemetry-inspect-point-circle'
+
+const CO2E_FACTOR = 44 / 12
 
 // Free, zero-API-key Positron vector basemap (CARTO raster tiles now require an API key)
 const POSITRON_BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
+
+interface PixelInspectResult {
+  lng: number
+  lat: number
+  regionName: string | null
+  loading: boolean
+  source: 'cog' | 'polygon'
+  landCoverClass: {
+    class_id: number
+    class_name: string
+    color_hex: string
+  } | null
+  agbcTcHa: number | null
+  error: string | null
+}
 
 export interface CameraFocusRequest {
   regionIds: string[]
@@ -164,19 +185,171 @@ export function MapCanvas({
   const layerStateRef = useRef(layerState)
   const agbcRangeRef = useRef(agbcRange)
   const isMobileViewportRef = useRef(isMobileViewport)
+  const regionsByIdRef = useRef(regionsById)
+  const landCoverClassesRef = useRef(landCoverClasses)
+  const isInspectModeRef = useRef(false)
+  const inspectAbortRef = useRef<AbortController | null>(null)
 
   const [isMapLoaded, setIsMapLoaded] = useState(false)
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null)
+  const [isInspectMode, setIsInspectMode] = useState(false)
+  const [inspectResult, setInspectResult] = useState<PixelInspectResult | null>(
+    null,
+  )
 
   const landCoverCogUrl = regionConfig.dataPaths.landCoverCog
   const agbcCogUrl = regionConfig.dataPaths.agbcCog
+  const hasAnyCog = Boolean(landCoverCogUrl || agbcCogUrl)
 
   useEffect(() => {
     onSelectRegionRef.current = onSelectRegion
     layerStateRef.current = layerState
     agbcRangeRef.current = agbcRange
     isMobileViewportRef.current = isMobileViewport
-  }, [onSelectRegion, layerState, agbcRange, isMobileViewport])
+    regionsByIdRef.current = regionsById
+    landCoverClassesRef.current = landCoverClasses
+    isInspectModeRef.current = isInspectMode
+  }, [
+    onSelectRegion,
+    layerState,
+    agbcRange,
+    isMobileViewport,
+    regionsById,
+    landCoverClasses,
+    isInspectMode,
+  ])
+
+  const inspectPointAt = useCallback(
+    async (lng: number, lat: number, regionId: string | null) => {
+      inspectAbortRef.current?.abort()
+      const regionStats = regionId
+        ? regionsByIdRef.current.get(regionId) ?? null
+        : null
+      const dominant = regionStats ? getDominantClass(regionStats) : null
+
+      if (!landCoverCogUrl && !agbcCogUrl) {
+        setInspectResult({
+          lng,
+          lat,
+          regionName: regionStats?.name ?? null,
+          loading: false,
+          source: 'polygon',
+          landCoverClass: dominant
+            ? {
+                class_id: dominant.class_id,
+                class_name: dominant.class_name,
+                color_hex: dominant.color_hex,
+              }
+            : null,
+          agbcTcHa: regionStats ? regionStats.mean_agbc_tc_ha : null,
+          error: null,
+        })
+        return
+      }
+
+      const controller = new AbortController()
+      inspectAbortRef.current = controller
+
+      setInspectResult({
+        lng,
+        lat,
+        regionName: regionStats?.name ?? null,
+        loading: true,
+        source: 'cog',
+        landCoverClass: null,
+        agbcTcHa: null,
+        error: null,
+      })
+
+      try {
+        const [sampledLc, sampledAgbc] = await Promise.all([
+          landCoverCogUrl
+            ? sampleCogPixelAtLngLat(landCoverCogUrl, lng, lat, {
+                mode: 'landcover',
+                signal: controller.signal,
+              })
+            : Promise.resolve(null),
+          agbcCogUrl
+            ? sampleCogPixelAtLngLat(agbcCogUrl, lng, lat, {
+                mode: 'agbc',
+                signal: controller.signal,
+              })
+            : Promise.resolve(null),
+        ])
+
+        if (controller.signal.aborted) return
+
+        const resolvedLc =
+          sampledLc !== null
+            ? resolveLandCoverClassMeta(sampledLc, landCoverClassesRef.current)
+            : dominant
+              ? {
+                  class_id: dominant.class_id,
+                  class_name: dominant.class_name,
+                  color_hex: dominant.color_hex,
+                }
+              : null
+
+        setInspectResult({
+          lng,
+          lat,
+          regionName: regionStats?.name ?? null,
+          loading: false,
+          source: 'cog',
+          landCoverClass: resolvedLc,
+          agbcTcHa:
+            sampledAgbc !== null
+              ? sampledAgbc
+              : regionStats
+                ? regionStats.mean_agbc_tc_ha
+                : null,
+          error: null,
+        })
+      } catch (err) {
+        if (controller.signal.aborted) return
+        setInspectResult({
+          lng,
+          lat,
+          regionName: regionStats?.name ?? null,
+          loading: false,
+          source: 'cog',
+          landCoverClass: null,
+          agbcTcHa: null,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Gagal membaca nilai piksel raster.',
+        })
+      }
+    },
+    [landCoverCogUrl, agbcCogUrl],
+  )
+
+  const inspectPointAtRef = useRef(inspectPointAt)
+  useEffect(() => {
+    inspectPointAtRef.current = inspectPointAt
+  }, [inspectPointAt])
+
+  const handleToggleInspectMode = useCallback(() => {
+    setIsInspectMode((prev) => {
+      if (prev) {
+        inspectAbortRef.current?.abort()
+        setInspectResult(null)
+      }
+      return !prev
+    })
+  }, [])
+
+  const handleClearInspectResult = useCallback(() => {
+    inspectAbortRef.current?.abort()
+    setInspectResult(null)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      inspectAbortRef.current?.abort()
+    }
+  }, [])
 
   useEffect(() => {
     if (landCoverClasses.length > 0) {
@@ -552,6 +725,24 @@ export function MapCanvas({
       },
     })
 
+    // Pin marker rendered when Pixel Inspector samples a coordinate on the map
+    map.addSource(INSPECT_POINT_SOURCE_ID, {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    })
+
+    map.addLayer({
+      id: INSPECT_POINT_LAYER_ID,
+      type: 'circle',
+      source: INSPECT_POINT_SOURCE_ID,
+      paint: {
+        'circle-radius': 6,
+        'circle-color': '#065F46',
+        'circle-stroke-color': '#FFFFFF',
+        'circle-stroke-width': 2.5,
+      },
+    })
+
     const handleMouseMove = (event: MapLayerMouseEvent) => {
       const feature = event.features?.[0]
       const featureId =
@@ -559,7 +750,9 @@ export function MapCanvas({
 
       if (!featureId) return
 
-      map.getCanvas().style.cursor = 'pointer'
+      map.getCanvas().style.cursor = isInspectModeRef.current
+        ? 'crosshair'
+        : 'pointer'
 
       if (hoveredIdRef.current && hoveredIdRef.current !== featureId) {
         map.setFeatureState(
@@ -577,7 +770,7 @@ export function MapCanvas({
     }
 
     const handleMouseLeave = () => {
-      map.getCanvas().style.cursor = ''
+      map.getCanvas().style.cursor = isInspectModeRef.current ? 'crosshair' : ''
       if (hoveredIdRef.current) {
         map.setFeatureState(
           { source: ADMIN_SOURCE_ID, id: hoveredIdRef.current },
@@ -589,6 +782,7 @@ export function MapCanvas({
     }
 
     const handlePolygonClick = (event: MapLayerMouseEvent) => {
+      if (isInspectModeRef.current) return
       const feature = event.features?.[0]
       const featureId =
         typeof feature?.properties?.id === 'string' ? feature.properties.id : null
@@ -603,6 +797,21 @@ export function MapCanvas({
       const hits = map.queryRenderedFeatures(event.point, {
         layers: [INTERACTION_FILL_LAYER_ID],
       })
+
+      if (isInspectModeRef.current) {
+        const hitFeature = hits[0]
+        const hitRegionId =
+          typeof hitFeature?.properties?.id === 'string'
+            ? hitFeature.properties.id
+            : null
+        void inspectPointAtRef.current(
+          event.lngLat.lng,
+          event.lngLat.lat,
+          hitRegionId,
+        )
+        return
+      }
+
       if (hits.length === 0) {
         onSelectRegionRef.current(null)
       }
@@ -845,6 +1054,39 @@ export function MapCanvas({
     [compareRegionBId, regionsById],
   )
 
+  // Sync map cursor & inspected coordinate pin marker
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !isMapLoaded) return
+    map.getCanvas().style.cursor = isInspectMode ? 'crosshair' : ''
+  }, [isMapLoaded, isInspectMode])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !isMapLoaded) return
+    const source = map.getSource(INSPECT_POINT_SOURCE_ID) as
+      | GeoJSONSource
+      | undefined
+    if (!source) return
+
+    const pointCollection = {
+      type: 'FeatureCollection' as const,
+      features: inspectResult
+        ? [
+            {
+              type: 'Feature' as const,
+              properties: {},
+              geometry: {
+                type: 'Point' as const,
+                coordinates: [inspectResult.lng, inspectResult.lat],
+              },
+            },
+          ]
+        : [],
+    }
+    source.setData(pointCollection)
+  }, [isMapLoaded, inspectResult])
+
   return (
     <main
       id="map-viewport"
@@ -855,24 +1097,46 @@ export function MapCanvas({
 
       {/* Top-Left Map HUD Stack */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col items-start gap-2 max-w-[min(320px,calc(100vw-80px))]">
-        {isMobileViewport && onOpenMobileDrawer && (
+        <div className="flex items-center gap-2">
+          {isMobileViewport && onOpenMobileDrawer && (
+            <button
+              id="mobile-drawer-trigger"
+              type="button"
+              onClick={onOpenMobileDrawer}
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-sm font-medium text-slate-900 shadow-sm hover:bg-white transition-colors cursor-pointer"
+            >
+              <Layers className="w-4 h-4 text-emerald-800 shrink-0" />
+              <span>Layer &amp; Wilayah</span>
+              {highlightedClass && (
+                <span
+                  id="mobile-drawer-filter-indicator"
+                  aria-label="Filter kelas aktif"
+                  className="w-2 h-2 rounded-full bg-emerald-700 shrink-0"
+                />
+              )}
+            </button>
+          )}
+
           <button
-            id="mobile-drawer-trigger"
+            id="map-inspect-toggle"
             type="button"
-            onClick={onOpenMobileDrawer}
-            className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-sm font-medium text-slate-900 shadow-sm hover:bg-white transition-colors cursor-pointer"
+            aria-pressed={isInspectMode}
+            onClick={handleToggleInspectMode}
+            title={
+              hasAnyCog
+                ? 'Inspeksi nilai piksel tutupan lahan & AGBC'
+                : 'Inspeksi koordinat & statistik lokasi'
+            }
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium shadow-sm transition-colors cursor-pointer ${
+              isInspectMode
+                ? 'border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900'
+                : 'border-slate-200 bg-white/95 text-slate-700 hover:bg-white hover:text-slate-900'
+            }`}
           >
-            <Layers className="w-4 h-4 text-emerald-800 shrink-0" />
-            <span>Layer &amp; Wilayah</span>
-            {highlightedClass && (
-              <span
-                id="mobile-drawer-filter-indicator"
-                aria-label="Filter kelas aktif"
-                className="w-2 h-2 rounded-full bg-emerald-700 shrink-0"
-              />
-            )}
+            <Crosshair className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Inspeksi</span>
           </button>
-        )}
+        </div>
 
         {compareRegionA && compareRegionB && (
           <div
@@ -947,27 +1211,100 @@ export function MapCanvas({
           </div>
         )}
 
-        {hoveredStats && (
+        {inspectResult ? (
           <div
-            id="map-hover-readout"
+            id="map-pixel-inspector"
             aria-live="polite"
-            className="rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-sm"
+            className="pointer-events-auto rounded-lg border border-slate-200 bg-white/95 px-3 py-2.5 shadow-sm min-w-[228px] space-y-1.5"
           >
-            <p className="text-sm font-medium text-slate-900 leading-snug">
-              {hoveredStats.name}
-            </p>
-            {highlightedClass && hoveredHighlightedClass ? (
-              <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
-                {highlightedClass.class_name}: {hoveredHighlightedClass.area_pct.toFixed(1)}% (
-                {formatInteger(hoveredHighlightedClass.area_ha)} ha)
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-slate-900 tabular-nums">
+                {inspectResult.lat.toFixed(4)}, {inspectResult.lng.toFixed(4)}
               </p>
+              <button
+                id="map-pixel-inspector-close"
+                type="button"
+                aria-label="Tutup inspeksi lokasi"
+                onClick={handleClearInspectResult}
+                className="p-0.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {inspectResult.regionName && (
+              <p className="text-xs font-medium text-slate-700">
+                {inspectResult.regionName}
+              </p>
+            )}
+
+            {inspectResult.loading ? (
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                <span>Membaca nilai piksel…</span>
+              </div>
+            ) : inspectResult.error ? (
+              <p className="text-xs text-red-600">{inspectResult.error}</p>
+            ) : inspectResult.landCoverClass || inspectResult.agbcTcHa !== null ? (
+              <div className="space-y-1 text-xs text-slate-600 tabular-nums">
+                {inspectResult.landCoverClass && (
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="w-2.5 h-2.5 rounded-sm shrink-0"
+                      style={{
+                        backgroundColor: inspectResult.landCoverClass.color_hex,
+                      }}
+                    />
+                    <span className="text-slate-900 font-medium">
+                      {inspectResult.landCoverClass.class_name}
+                    </span>
+                  </div>
+                )}
+                {inspectResult.agbcTcHa !== null && (
+                  <p>
+                    {formatDecimal(inspectResult.agbcTcHa)} tC/ha ·{' '}
+                    {formatDecimal(inspectResult.agbcTcHa * CO2E_FACTOR)} tCO₂e/ha
+                  </p>
+                )}
+                <p className="text-xs text-slate-400">
+                  {inspectResult.source === 'cog'
+                    ? 'Nilai piksel raster'
+                    : 'Rata-rata wilayah'}
+                </p>
+              </div>
             ) : (
-              <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
-                {formatDecimal(hoveredStats.mean_agbc_tc_ha)} tC/ha
-                {hoveredDominantClass ? ` · ${hoveredDominantClass.class_name}` : ''}
+              <p className="text-xs text-slate-500">
+                Di luar cakupan wilayah analisis.
               </p>
             )}
           </div>
+        ) : (
+          hoveredStats && (
+            <div
+              id="map-hover-readout"
+              aria-live="polite"
+              className="rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-sm"
+            >
+              <p className="text-sm font-medium text-slate-900 leading-snug">
+                {hoveredStats.name}
+              </p>
+              {highlightedClass && hoveredHighlightedClass ? (
+                <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
+                  {highlightedClass.class_name}:{' '}
+                  {hoveredHighlightedClass.area_pct.toFixed(1)}% (
+                  {formatInteger(hoveredHighlightedClass.area_ha)} ha)
+                </p>
+              ) : (
+                <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
+                  {formatDecimal(hoveredStats.mean_agbc_tc_ha)} tC/ha
+                  {hoveredDominantClass
+                    ? ` · ${hoveredDominantClass.class_name}`
+                    : ''}
+                </p>
+              )}
+            </div>
+          )
         )}
       </div>
     </main>
